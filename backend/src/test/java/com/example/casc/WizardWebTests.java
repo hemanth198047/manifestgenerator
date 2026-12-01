@@ -244,28 +244,31 @@ final class WizardWebTests {
                     }
                 }
                 b.post("/wizard/3", csrf, kv.toArray(new String[0]));
-                HttpResponse<String> page = b.get("/wizard/5/datasets");
+                HttpResponse<String> page = b.get("/wizard/6");
                 eq(200, page.statusCode());
-                contains(page.body(), "Dataset manifests");
+                contains(page.body(), "Step 6: Dataset manifests");
+                contains(page.body(), "6. Dataset manifests");
+                contains(b.get("/wizard/5").body(), "Continue to step 6");
+                eq(404, b.get("/wizard/5/datasets").statusCode());
                 contains(page.body(), "orders");
                 // without domain and boundary the generator reports what is missing instead of writing guesses
                 contains(page.body(), "no domain");
                 contains(page.body(), "Fill in the value in the table above");
                 yes(!page.body().contains("--overwrite") && !page.body().contains("dataset-settings.csv"), "no command-line wording");
-                HttpResponse<String> saved = b.post("/wizard/5/datasets", csrf, "database", "", "schema", "", "domain", "Account (Operations DGC Glossary)",
+                HttpResponse<String> saved = b.post("/wizard/6", csrf, "database", "", "schema", "", "domain", "Account (Operations DGC Glossary)",
                         "boundary", "Operations", "includeUpstream", "on", "rows", "1", "tn0", "orders", "td0", "", "tb0", "", "tu0", "a2.dbo.sourceOrders", "te0", "12345");
                 contains(saved.body(), "Dataset settings saved");
                 contains(saved.body(), "1 of ");
                 contains(saved.body(), "a2.dbo.");
                 contains(saved.body(), "Download one combined manifest");
                 yes(!saved.body().contains("no domain"), "domain default applied");
-                HttpResponse<String> combined = b.post("/wizard/5/datasets/download", csrf, "kind", "combined");
+                HttpResponse<String> combined = b.post("/wizard/6/download", csrf, "kind", "combined");
                 eq(200, combined.statusCode());
                 contains(combined.body(), "\"datasets\"");
                 contains(combined.body(), "\"datasetElements\"");
                 contains(combined.body(), "12345");
-                eq(200, b.post("/wizard/5/datasets/download", csrf, "kind", "zip").statusCode());
-                contains(b.post("/wizard/5/datasets/download", csrf, "kind", "file", "i", "0").body(), "\"upstreamDatasets\"");
+                eq(200, b.post("/wizard/6/download", csrf, "kind", "zip").statusCode());
+                contains(b.post("/wizard/6/download", csrf, "kind", "file", "i", "0").body(), "\"upstreamDatasets\"");
                 // the settings survive a project file save and load
                 String project = b.get("/wizard/project").body();
                 contains(project, "\"datasets\"");
@@ -273,7 +276,7 @@ final class WizardWebTests {
                 Browser other = new Browser("http://127.0.0.1:" + server.port());
                 String c2 = other.csrf("/wizard/1");
                 other.post("/wizard/project", c2, "project", project);
-                String again = other.get("/wizard/5/datasets").body();
+                String again = other.get("/wizard/6").body();
                 contains(again, "Account (Operations DGC Glossary)");
                 contains(again, "12345");
             }

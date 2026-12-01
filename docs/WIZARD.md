@@ -1,6 +1,6 @@
 # Wizard guide (Phase 5)
 
-Open `/wizard`. The five steps feed one manifest; nothing is written to disk by the server.
+Open `/wizard`. The first five steps feed one manifest (step 6 makes the optional dataset manifests); nothing is written to disk by the server.
 
 ## Session, state and project files
 - State is kept **in memory per browser session**. The session cookie holds only a random 256-bit id (`HttpOnly`, `SameSite=Strict`, 2 hours idle).
@@ -29,9 +29,9 @@ Open `/wizard`. The five steps feed one manifest; nothing is written to disk by 
    Choose JSON or YAML, preview (first 200,000 characters), download (blocked while errors remain unless you tick the override), optionally copy to the clipboard
    (only when the server was started with `--allow-clipboard`), and optionally generate missing system keys.
 
-## Dataset manifests (step 5, "Dataset manifests" button)
+## Step 6: Dataset manifests
 The CasC manifest of step 5 has no `datasets` section. Dataset manifests are separate files, one per included table, made by the same generator as `ingest --manifest-input` (see `docs/COMMANDS.md`).
-On `/wizard/5/datasets` set the database and schema (empty means `a2` and `dbo`), a default domain and boundary, whether to write upstream datasets, and per table a domain, boundary, upstream dataset and producer EON ID (a value typed for a table replaces the default).
+On `/wizard/6` (step 6, reached with "Continue to step 6" at the end of step 5) set the database and schema (empty means `a2` and `dbo`), a default domain and boundary, whether to write upstream datasets, and per table a domain, boundary, upstream dataset and producer EON ID (a value typed for a table replaces the default).
 Missing values are reported as warnings, never guessed. Download a ZIP with one file per table, one combined manifest, or a single file. The settings are saved in project files (`datasets`).
 These files are outside the CasC manifest model, so validating one with `validate` shows the expected `UNKNOWN_FIELD` warning.
 

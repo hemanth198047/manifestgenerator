@@ -52,7 +52,7 @@ import java.util.Set;
 import java.util.TreeMap;
 
 /**
- * The five-step wizard. State lives in memory per browser session (cookie with a random id: HttpOnly, SameSite=Strict,
+ * The six-step wizard. State lives in memory per browser session (cookie with a random id: HttpOnly, SameSite=Strict,
  * not readable by scripts) and every POST must carry the session's CSRF token. Sessions are isolated from each other.
  * All values are HTML-escaped. Nothing is written to disk by the server; the user saves a project file explicitly.
  */
@@ -184,8 +184,8 @@ final class Wizard {
         String f = st.flash;
         st.flash = "";
         StringBuilder nav = new StringBuilder("<ol>");
-        String[] names = {"Sources", "System", "Classify", "Governance", "Validate & export"};
-        for (int i = 1; i <= 5; i++) {
+        String[] names = {"Sources", "System", "Classify", "Governance", "Validate & export", "Dataset manifests"};
+        for (int i = 1; i <= 6; i++) {
             nav.append("<li").append(i == step ? " class=\"current\"" : "").append("><a href=\"/wizard/").append(i).append("\">")
                     .append(i).append(". ").append(h(names[i - 1])).append("</a></li>");
         }
@@ -234,8 +234,8 @@ final class Wizard {
             case "/wizard/5" -> { if (!post) step5(x, s); else web.text(x, 405, "Method not allowed."); }
             case "/wizard/5/ack" -> { if (post) ack(x, f, s); else web.text(x, 405, "Method not allowed."); }
             case "/wizard/5/keys" -> { if (post) keys(x, s); else web.text(x, 405, "Method not allowed."); }
-            case "/wizard/5/datasets" -> { if (post) datasetsPost(x, f, s); else datasets(x, s); }
-            case "/wizard/5/datasets/download" -> { if (post) datasetsDownload(x, f, s); else web.text(x, 405, "Method not allowed."); }
+            case "/wizard/6" -> { if (post) datasetsPost(x, f, s); else datasets(x, s); }
+            case "/wizard/6/download" -> { if (post) datasetsDownload(x, f, s); else web.text(x, 405, "Method not allowed."); }
             case "/wizard/5/download" -> { if (post) download(x, f, s); else web.text(x, 405, "Method not allowed."); }
             case "/wizard/project" -> { if (post) projectLoad(x, f, s); else projectSave(x, s); }
             case "/wizard/reset" -> {
@@ -1005,11 +1005,12 @@ final class Wizard {
         if (clipboard && !cut) {
             b.append(" <button type=\"button\" id=\"copyBtn\">Copy to clipboard</button>");
         }
-        b.append("</form><p><a class=\"button\" href=\"/wizard/5/datasets\">Dataset manifests (one per table)</a> "
-                + "<span class=\"muted\">Set the database, schema, domain, boundary and upstream dataset, then download the <code>datasets</code> manifests.</span></p>");
+        b.append("</form>");
         b.append("<form method=\"post\" action=\"/wizard/5/keys\">").append(csrf(s))
                 .append("<p class=\"muted\">System keys are optional. This fills in only the missing ones for services, elements, interfaces, entities and transformations, "
                         + "as lower-case slugs with a kind prefix and a number on collision. Keys you typed are never changed.</p><button type=\"submit\">Generate missing system keys</button></form>");
+        b.append("<p><a class=\"button\" href=\"/wizard/6\">Continue to step 6: Dataset manifests</a> "
+                + "<span class=\"muted\">Optional: one manifest per table with a <code>datasets</code> section.</span></p>");
         render(x, 200, s, 5, b.toString());
     }
 
@@ -1066,17 +1067,17 @@ final class Wizard {
         WizardState.Datasets d = st.datasets;
         var manifest = svc.assemble(st).manifest();
         List<com.example.casc.ingest.ManifestTables.Table> tables = DatasetService.tables(manifest);
-        StringBuilder b = new StringBuilder("<h1>Dataset manifests</h1>");
+        StringBuilder b = new StringBuilder("<h1>Step 6: Dataset manifests</h1>");
         b.append("<p>Each included table gets its own manifest with a <code>datasets</code> section (format ResultSet), named <em>database.schema.table</em>. "
                 + "Leave database and schema empty to use <code>a2</code> and <code>dbo</code>. A domain can be written as <code>Account (Operations DGC Glossary)</code>. "
                 + "Values typed for a table replace the defaults. Nothing here changes the CasC manifest of step 5.</p>");
         if (tables.isEmpty()) {
             b.append("<p class=\"banner-error\">The manifest has no tables yet. Include at least one table or interface in steps 3 and 4.</p>")
                     .append("<p><a class=\"button\" href=\"/wizard/5\">Back to step 5</a></p>");
-            render(x, 200, s, 5, b.toString());
+            render(x, 200, s, 6, b.toString());
             return;
         }
-        b.append("<form method=\"post\" action=\"/wizard/5/datasets\">").append(csrf(s)).append("<fieldset><legend>Defaults</legend>")
+        b.append("<form method=\"post\" action=\"/wizard/6\">").append(csrf(s)).append("<fieldset><legend>Defaults</legend>")
                 .append("<label>Database ").append(txt("database", d.database, 14)).append("</label> <label>Schema ").append(txt("schema", d.schema, 10)).append("</label> ")
                 .append("<label>Domain ").append(txt("domain", d.domain, 34)).append("</label> <label>Boundary ").append(txt("boundary", d.boundary, 18)).append("</label> ")
                 .append("<label><input type=\"checkbox\" name=\"includeUpstream\" value=\"on\"").append(d.includeUpstream ? " checked" : "")
@@ -1101,7 +1102,7 @@ final class Wizard {
         WebServer.section(b, "Errors", errs, true);
         WebServer.section(b, "Warnings", warns, true);
         if (!result.manifests().isEmpty()) {
-            b.append("<form method=\"post\" action=\"/wizard/5/datasets/download\">").append(csrf(s))
+            b.append("<form method=\"post\" action=\"/wizard/6/download\">").append(csrf(s))
                     .append("<button type=\"submit\" name=\"kind\" value=\"zip\">Download all (ZIP, one file per table)</button> ")
                     .append("<button type=\"submit\" name=\"kind\" value=\"combined\">Download one combined manifest</button></form>");
             int n = 0;
@@ -1109,12 +1110,12 @@ final class Wizard {
                 String c = g.content();
                 boolean cut = c.length() > DATASET_PREVIEW;
                 b.append("<details><summary>").append(h(g.fileName())).append("</summary><pre>").append(h(cut ? c.substring(0, DATASET_PREVIEW) + "\n..." : c))
-                        .append("</pre><form method=\"post\" action=\"/wizard/5/datasets/download\">").append(csrf(s))
+                        .append("</pre><form method=\"post\" action=\"/wizard/6/download\">").append(csrf(s))
                         .append("<input type=\"hidden\" name=\"kind\" value=\"file\"><input type=\"hidden\" name=\"i\" value=\"").append(n++)
                         .append("\"><button type=\"submit\">Download ").append(h(g.fileName())).append("</button></form></details>");
             }
         }
-        render(x, 200, s, 5, b.toString());
+        render(x, 200, s, 6, b.toString());
     }
 
     private void datasetsPost(HttpExchange x, Map<String, List<String>> f, Session s) throws IOException {
@@ -1138,7 +1139,7 @@ final class Wizard {
         }
         d.tables.values().removeIf(WizardState.Datasets.Table::isEmpty);
         flash(s.state, "Dataset settings saved.", false);
-        redirect(x, "/wizard/5/datasets");
+        redirect(x, "/wizard/6");
     }
 
     private void datasetsDownload(HttpExchange x, Map<String, List<String>> f, Session s) throws Exception {
@@ -1146,7 +1147,7 @@ final class Wizard {
         var result = DatasetService.generate(st, svc.assemble(st).manifest());
         if (result.manifests().isEmpty()) {
             flash(st, "No dataset manifests were generated. Fix the errors shown on the page first.", true);
-            redirect(x, "/wizard/5/datasets");
+            redirect(x, "/wizard/6");
             return;
         }
         String kind = first(f, "kind");

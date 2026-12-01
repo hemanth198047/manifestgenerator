@@ -1,6 +1,6 @@
 ---
 name: casc-web-ui
-description: Starts the casc-generator web interface (a five-step wizard that reads sources, collects system context and classification and governance decisions, then validates and exports a manifest) on a local address. Use when the user wants a browser UI instead of the command line, wants to review and decide interactively, or asks how to run the web app.
+description: Starts the casc-generator web interface (a six-step wizard that reads sources, collects system context and classification and governance decisions, then validates and exports a manifest) on a local address. Use when the user wants a browser UI instead of the command line, wants to review and decide interactively, or asks how to run the web app.
 ---
 
 # Web UI
@@ -22,7 +22,7 @@ Or use the launcher: Linux/macOS `infrastructure/launchers/run-web.sh`, Windows 
 - If the port is taken the command exits with code 3; pick another `--port`.
 
 ## Workflow
-Start the server in a terminal the user can see, tell them the address, and explain the five steps in the page (1 Sources, 2 System, 3 Classification, 4 Governance, 5 Validation and export; details in `docs/WIZARD.md`). Do not run it in the background without telling the user.
+Start the server in a terminal the user can see, tell them the address, and explain the six steps in the page (1 Sources, 2 System, 3 Classification, 4 Governance, 5 Validation and export, 6 Dataset manifests; details in `docs/WIZARD.md`). Do not run it in the background without telling the user.
 
 ## Explaining findings (always do this)
 Every finding has a severity (ERROR blocks export, WARNING needs attention but does not block, INFO is for information), a code, a path (where in the file), a message and a fix.

@@ -192,7 +192,7 @@ Fourteen tools: `list_files`, `read_file`, `capabilities`, `explain_finding`, `v
 ## web
 `casc-generator web [--bind ADDR] [--port N] [--max-body-bytes N] [--allow-clipboard] [--url-allow HOST ...] [--url-allow-http] [--url-timeout S] [--url-max-bytes N]`
 
-Starts the five-step wizard at `http://127.0.0.1:8080/wizard` (defaults from `CASC_BIND` and `CASC_PORT`). There is no authentication: keep it on the loopback address.
+Starts the six-step wizard at `http://127.0.0.1:8080/wizard` (defaults from `CASC_BIND` and `CASC_PORT`). There is no authentication: keep it on the loopback address.
 `--allow-clipboard` adds a copy button to the export step. Launchers: `infrastructure/launchers/run-web.sh` and `run-web.bat`. Stop with Ctrl+C. Port in use: exit 3.
 
 ## capabilities, version and help
