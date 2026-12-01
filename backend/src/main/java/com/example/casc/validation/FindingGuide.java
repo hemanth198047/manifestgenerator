@@ -245,10 +245,10 @@ public final class FindingGuide {
           "In this tool's provisional rules every systemKey must be unique across the whole manifest.",
           "Choose a different systemKey for one of the two places named in the message.",
           "infrastructure/integrations/copilot/instructions/casc-manifests.instructions.md (manifest rules) and the official CasC specification (from your Firmwide Data Catalog team; it is not part of this repository)");
-        e("LINEAGE_JSON_INVALID", "Lineage JSON typed in the wizard is invalid",
+        e("LINEAGE_JSON_INVALID", "Lineage JSON in the decisions is invalid",
           "The text entered for sourcedFromColumns is not valid JSON.",
           "Fix the JSON or clear the field.",
-          "docs/WIZARD.md");
+          "docs/AGENT.md (userInputs of generate_casc_manifest)");
         e("LINEAGE_UNVERIFIED", "Lineage is passed through unchecked",
           "`sourcedFromColumns` is kept exactly as written; its structure and references are not validated because the official shape is not confirmed.",
           "Check the entry against the official CasC specification (from your Firmwide Data Catalog team; it is not part of this repository).",

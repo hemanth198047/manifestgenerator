@@ -190,10 +190,10 @@ An MCP server on standard input and output, for **GitHub Copilot** (VS Code, Int
 Fourteen tools: `list_files`, `read_file`, `capabilities`, `explain_finding`, `validate_manifest`, `ingest_sources`, `json_inspect`, `compare_summary` (read) and `generate_dataset_manifests`, `combine_datasets`, `json_edit`, `compare_report`, `export_manifest`, `draft_manifest` (write, always in two steps: a plan, then a confirmation with the plan hash). Setup, usage and safety: `docs/AGENT.md`.
 
 ## web
-`casc-generator web [--bind ADDR] [--port N] [--max-body-bytes N] [--allow-clipboard] [--url-allow HOST ...] [--url-allow-http] [--url-timeout S] [--url-max-bytes N]`
+`casc-generator web [--bind ADDR] [--port N] [--max-body-bytes N] [--url-allow HOST ...] [--url-allow-http] [--url-timeout S] [--url-max-bytes N]`
 
-Starts the five-step wizard at `http://127.0.0.1:8080/wizard` (defaults from `CASC_BIND` and `CASC_PORT`). There is no authentication: keep it on the loopback address.
-`--allow-clipboard` adds a copy button to the export step. Launchers: `infrastructure/launchers/run-web.sh` and `run-web.bat`. Stop with Ctrl+C. Port in use: exit 3.
+Starts the web pages (Quick draft from sources, Validate & export) at `http://127.0.0.1:8080/` (defaults from `CASC_BIND` and `CASC_PORT`). There is no authentication: keep it on the loopback address.
+Launchers: `infrastructure/launchers/run-web.sh` and `run-web.bat`. Stop with Ctrl+C. Port in use: exit 3.
 
 ## capabilities, version and help
 - `casc-generator capabilities [--json]` lists every capability as AVAILABLE or UNAVAILABLE with a detail line (optional adapters, formats).
