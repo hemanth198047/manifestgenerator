@@ -27,6 +27,7 @@ import com.example.casc.wizard.ManifestAssembler;
 import com.example.casc.wizard.NameSuggester;
 import com.example.casc.wizard.PiiHints;
 import com.example.casc.wizard.ProjectFile;
+import com.example.casc.wizard.DatasetService;
 import com.example.casc.wizard.Reconciler;
 import com.example.casc.wizard.SessionStore;
 import com.example.casc.wizard.SessionStore.Session;
@@ -221,6 +222,8 @@ final class Wizard {
             case "/wizard/5" -> { if (!post) step5(x, s); else web.text(x, 405, "Method not allowed."); }
             case "/wizard/5/ack" -> { if (post) ack(x, f, s); else web.text(x, 405, "Method not allowed."); }
             case "/wizard/5/keys" -> { if (post) keys(x, s); else web.text(x, 405, "Method not allowed."); }
+            case "/wizard/5/datasets" -> { if (post) datasetsPost(x, f, s); else datasets(x, s); }
+            case "/wizard/5/datasets/download" -> { if (post) datasetsDownload(x, f, s); else web.text(x, 405, "Method not allowed."); }
             case "/wizard/5/download" -> { if (post) download(x, f, s); else web.text(x, 405, "Method not allowed."); }
             case "/wizard/project" -> { if (post) projectLoad(x, f, s); else projectSave(x, s); }
             case "/wizard/reset" -> {
@@ -936,7 +939,9 @@ final class Wizard {
         if (clipboard && !cut) {
             b.append(" <button type=\"button\" id=\"copyBtn\">Copy to clipboard</button>");
         }
-        b.append("</form><form method=\"post\" action=\"/wizard/5/keys\">").append(csrf(s))
+        b.append("</form><p><a class=\"button\" href=\"/wizard/5/datasets\">Dataset manifests (one per table)</a> "
+                + "<span class=\"muted\">Set the database, schema, domain, boundary and upstream dataset, then download the <code>datasets</code> manifests.</span></p>");
+        b.append("<form method=\"post\" action=\"/wizard/5/keys\">").append(csrf(s))
                 .append("<p class=\"muted\">System keys are optional. This fills in only the missing ones for services, elements, interfaces, entities and transformations, "
                         + "as lower-case slugs with a kind prefix and a number on collision. Keys you typed are never changed.</p><button type=\"submit\">Generate missing system keys</button></form>");
         render(x, 200, s, 5, b.toString());
@@ -984,6 +989,127 @@ final class Wizard {
         }
         x.getResponseHeaders().set("Content-Disposition", "attachment; filename=\"manifest." + rv.result().fileExtension() + "\"");
         web.send(x, 200, rv.result().contentType(), rv.result().content().getBytes(StandardCharsets.UTF_8));
+    }
+
+    // ------------------------------------------------------------------ dataset manifests
+
+    private static final int DATASET_PREVIEW = 4000;
+
+    private void datasets(HttpExchange x, Session s) throws Exception {
+        WizardState st = s.state;
+        WizardState.Datasets d = st.datasets;
+        var manifest = svc.assemble(st).manifest();
+        List<com.example.casc.ingest.ManifestTables.Table> tables = DatasetService.tables(manifest);
+        StringBuilder b = new StringBuilder("<h1>Dataset manifests</h1>");
+        b.append("<p>Each included table gets its own manifest with a <code>datasets</code> section (format ResultSet), named <em>database.schema.table</em>. "
+                + "Leave database and schema empty to use <code>a2</code> and <code>dbo</code>. A domain can be written as <code>Account (Operations DGC Glossary)</code>. "
+                + "Values typed for a table replace the defaults. Nothing here changes the CasC manifest of step 5.</p>");
+        if (tables.isEmpty()) {
+            b.append("<p class=\"banner-error\">The manifest has no tables yet. Include at least one table or interface in steps 3 and 4.</p>")
+                    .append("<p><a class=\"button\" href=\"/wizard/5\">Back to step 5</a></p>");
+            render(x, 200, s, 5, b.toString());
+            return;
+        }
+        b.append("<form method=\"post\" action=\"/wizard/5/datasets\">").append(csrf(s)).append("<fieldset><legend>Defaults</legend>")
+                .append("<label>Database ").append(txt("database", d.database, 14)).append("</label> <label>Schema ").append(txt("schema", d.schema, 10)).append("</label> ")
+                .append("<label>Domain ").append(txt("domain", d.domain, 34)).append("</label> <label>Boundary ").append(txt("boundary", d.boundary, 18)).append("</label> ")
+                .append("<label><input type=\"checkbox\" name=\"includeUpstream\" value=\"on\"").append(d.includeUpstream ? " checked" : "")
+                .append("> Write upstream datasets</label></fieldset>");
+        b.append("<table><thead><tr><th>Table</th><th>Domain</th><th>Boundary</th><th>Upstream dataset</th><th>Producer EON ID</th></tr></thead><tbody>");
+        int i = 0;
+        for (var t : tables) {
+            WizardState.Datasets.Table row = d.tables.getOrDefault(t.name(), new WizardState.Datasets.Table());
+            b.append("<tr><td>").append(h(t.name())).append("<input type=\"hidden\" name=\"tn").append(i).append("\" value=\"").append(h(t.name())).append("\"></td><td>")
+                    .append(txt("td" + i, row.domain, 26)).append("</td><td>").append(txt("tb" + i, row.boundary, 14)).append("</td><td>")
+                    .append(txt("tu" + i, row.upstream, 26)).append("</td><td>").append(txt("te" + i, row.eon, 10)).append("</td></tr>");
+            i++;
+        }
+        b.append("</tbody></table><input type=\"hidden\" name=\"rows\" value=\"").append(i).append("\">")
+                .append("<p><button type=\"submit\">Save and generate</button> <a href=\"/wizard/5\">Back to step 5</a></p></form>");
+
+        var result = DatasetService.generate(st, manifest);
+        List<Finding> errs = result.findings().stream().filter(f -> f.severity() == com.example.casc.validation.Severity.ERROR).toList();
+        List<Finding> warns = result.findings().stream().filter(f -> f.severity() == com.example.casc.validation.Severity.WARNING).toList();
+        b.append("<h2>Result</h2><p>").append(result.manifests().size()).append(" of ").append(tables.size()).append(" dataset manifest(s) generated. Errors: ")
+                .append(errs.size()).append(" &middot; Warnings: ").append(warns.size()).append("</p>");
+        WebServer.section(b, "Errors", errs, true);
+        WebServer.section(b, "Warnings", warns, true);
+        if (!result.manifests().isEmpty()) {
+            b.append("<form method=\"post\" action=\"/wizard/5/datasets/download\">").append(csrf(s))
+                    .append("<button type=\"submit\" name=\"kind\" value=\"zip\">Download all (ZIP, one file per table)</button> ")
+                    .append("<button type=\"submit\" name=\"kind\" value=\"combined\">Download one combined manifest</button></form>");
+            int n = 0;
+            for (var g : result.manifests()) {
+                String c = g.content();
+                boolean cut = c.length() > DATASET_PREVIEW;
+                b.append("<details><summary>").append(h(g.fileName())).append("</summary><pre>").append(h(cut ? c.substring(0, DATASET_PREVIEW) + "\n..." : c))
+                        .append("</pre><form method=\"post\" action=\"/wizard/5/datasets/download\">").append(csrf(s))
+                        .append("<input type=\"hidden\" name=\"kind\" value=\"file\"><input type=\"hidden\" name=\"i\" value=\"").append(n++)
+                        .append("\"><button type=\"submit\">Download ").append(h(g.fileName())).append("</button></form></details>");
+            }
+        }
+        render(x, 200, s, 5, b.toString());
+    }
+
+    private void datasetsPost(HttpExchange x, Map<String, List<String>> f, Session s) throws IOException {
+        WizardState.Datasets d = s.state.datasets;
+        d.database = first(f, "database").trim();
+        d.schema = first(f, "schema").trim();
+        d.domain = first(f, "domain").trim();
+        d.boundary = first(f, "boundary").trim();
+        d.includeUpstream = f.containsKey("includeUpstream");
+        int rows = intOf(first(f, "rows"), 0, 5000);
+        for (int i = 0; i < rows; i++) {
+            String name = first(f, "tn" + i);
+            if (name.isBlank()) {
+                continue;
+            }
+            WizardState.Datasets.Table t = d.table(name);
+            t.domain = first(f, "td" + i).trim();
+            t.boundary = first(f, "tb" + i).trim();
+            t.upstream = first(f, "tu" + i).trim();
+            t.eon = first(f, "te" + i).trim();
+        }
+        d.tables.values().removeIf(WizardState.Datasets.Table::isEmpty);
+        flash(s.state, "Dataset settings saved.", false);
+        redirect(x, "/wizard/5/datasets");
+    }
+
+    private void datasetsDownload(HttpExchange x, Map<String, List<String>> f, Session s) throws Exception {
+        WizardState st = s.state;
+        var result = DatasetService.generate(st, svc.assemble(st).manifest());
+        if (result.manifests().isEmpty()) {
+            flash(st, "No dataset manifests were generated. Fix the errors shown on the page first.", true);
+            redirect(x, "/wizard/5/datasets");
+            return;
+        }
+        String kind = first(f, "kind");
+        if (kind.equals("zip")) {
+            java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+            try (java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(bytes, StandardCharsets.UTF_8)) {
+                java.util.Set<String> used = new HashSet<>();
+                for (var g : result.manifests()) {
+                    String n = g.fileName().replaceAll("[\\\\/:*?\"<>|]", "_");
+                    while (!used.add(n)) {
+                        n = "dup_" + n;
+                    }
+                    zip.putNextEntry(new java.util.zip.ZipEntry(n));
+                    zip.write(g.content().getBytes(StandardCharsets.UTF_8));
+                    zip.closeEntry();
+                }
+            }
+            x.getResponseHeaders().set("Content-Disposition", "attachment; filename=\"dataset-manifests.zip\"");
+            web.send(x, 200, "application/zip", bytes.toByteArray());
+        } else if (kind.equals("combined")) {
+            var c = DatasetService.combine(result);
+            x.getResponseHeaders().set("Content-Disposition", "attachment; filename=\"datasets-combined.json\"");
+            web.send(x, 200, "application/json; charset=UTF-8", c.content().getBytes(StandardCharsets.UTF_8));
+        } else {
+            int i = intOf(first(f, "i"), 0, result.manifests().size() - 1);
+            var g = result.manifests().get(i);
+            x.getResponseHeaders().set("Content-Disposition", "attachment; filename=\"" + g.fileName().replaceAll("[^A-Za-z0-9._-]", "_") + "\"");
+            web.send(x, 200, "application/json; charset=UTF-8", g.content().getBytes(StandardCharsets.UTF_8));
+        }
     }
 
     // ------------------------------------------------------------------ project file

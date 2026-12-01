@@ -25,7 +25,7 @@ public final class ProjectFile {
 
     public static final int VERSION = 1;
     private static final Set<String> TOP = Set.of("projectVersion", "profile", "sources", "options", "system", "services",
-            "assets", "elements", "columns", "fields", "entities", "transformations", "acknowledged");
+            "assets", "elements", "columns", "fields", "entities", "transformations", "acknowledged", "datasets");
 
     // ------------------------------------------------------------------ write
 
@@ -84,6 +84,18 @@ public final class ProjectFile {
             return o;
         }));
         t.put("acknowledged", new ArrayList<Object>(st.acknowledged));
+        WizardState.Datasets d = st.datasets;
+        Map<String, Object> ds = map("database", d.database, "schema", d.schema, "domain", d.domain, "boundary", d.boundary);
+        ds.put("includeUpstream", d.includeUpstream);
+        Map<String, Object> tabs = new LinkedHashMap<>();
+        for (Map.Entry<String, WizardState.Datasets.Table> e : d.tables.entrySet()) {
+            WizardState.Datasets.Table x = e.getValue();
+            if (!x.isEmpty()) {
+                tabs.put(e.getKey(), map("domain", x.domain, "boundary", x.boundary, "upstream", x.upstream, "eon", x.eon));
+            }
+        }
+        ds.put("tables", tabs);
+        t.put("datasets", ds);
         return t;
     }
 
@@ -240,6 +252,31 @@ public final class ProjectFile {
             st.transformations.add(x);
         }
         st.acknowledged.addAll(strs(root.get("acknowledged"), "$.acknowledged"));
+        if (root.get("datasets") != null) {
+            Map<String, Object> m = obj(root.get("datasets"), "$.datasets");
+            WizardState.Datasets d = st.datasets;
+            d.database = str(m, "database", "$.datasets");
+            d.schema = str(m, "schema", "$.datasets");
+            d.domain = str(m, "domain", "$.datasets");
+            d.boundary = str(m, "boundary", "$.datasets");
+            if (m.get("includeUpstream") != null) {
+                if (!(m.get("includeUpstream") instanceof Boolean b)) {
+                    throw new IllegalArgumentException("$.datasets.includeUpstream: expected true or false");
+                }
+                d.includeUpstream = b;
+            }
+            if (m.get("tables") != null) {
+                for (Map.Entry<String, Object> e : obj(m.get("tables"), "$.datasets.tables").entrySet()) {
+                    String tp = "$.datasets.tables." + e.getKey();
+                    Map<String, Object> tm = obj(e.getValue(), tp);
+                    WizardState.Datasets.Table x = d.table(e.getKey());
+                    x.domain = str(tm, "domain", tp);
+                    x.boundary = str(tm, "boundary", tp);
+                    x.upstream = str(tm, "upstream", tp);
+                    x.eon = str(tm, "eon", tp);
+                }
+            }
+        }
         return st;
     }
 

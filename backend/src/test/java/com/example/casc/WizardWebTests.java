@@ -229,6 +229,56 @@ final class WizardWebTests {
             }
         });
 
+        test("wizard: dataset manifests are generated per table, downloadable and kept in project files", () -> {
+            try (WebServer server = server()) {
+                Browser b = new Browser("http://127.0.0.1:" + server.port());
+                String csrf = b.csrf("/wizard/1");
+                sources(b, csrf);
+                String p3 = b.get("/wizard/3").body();
+                Map<Integer, String> keys = keys(p3);
+                List<String> kv = new ArrayList<>(List.of("rows", String.valueOf(keys.size())));
+                for (Map.Entry<Integer, String> e : keys.entrySet()) {
+                    kv.addAll(List.of("k" + e.getKey(), e.getValue()));
+                    if (e.getValue().contains("|orders|")) {
+                        kv.addAll(List.of("inc" + e.getKey(), "on", "tt" + e.getKey(), "Transaction"));
+                    }
+                }
+                b.post("/wizard/3", csrf, kv.toArray(new String[0]));
+                HttpResponse<String> page = b.get("/wizard/5/datasets");
+                eq(200, page.statusCode());
+                contains(page.body(), "Dataset manifests");
+                contains(page.body(), "orders");
+                // without domain and boundary the generator reports what is missing instead of writing guesses
+                contains(page.body(), "no domain");
+                contains(page.body(), "Fill in the value in the table above");
+                yes(!page.body().contains("--overwrite") && !page.body().contains("dataset-settings.csv"), "no command-line wording");
+                HttpResponse<String> saved = b.post("/wizard/5/datasets", csrf, "database", "", "schema", "", "domain", "Account (Operations DGC Glossary)",
+                        "boundary", "Operations", "includeUpstream", "on", "rows", "1", "tn0", "orders", "td0", "", "tb0", "", "tu0", "a2.dbo.sourceOrders", "te0", "12345");
+                contains(saved.body(), "Dataset settings saved");
+                contains(saved.body(), "1 of ");
+                contains(saved.body(), "a2.dbo.");
+                contains(saved.body(), "Download one combined manifest");
+                yes(!saved.body().contains("no domain"), "domain default applied");
+                HttpResponse<String> combined = b.post("/wizard/5/datasets/download", csrf, "kind", "combined");
+                eq(200, combined.statusCode());
+                contains(combined.body(), "\"datasets\"");
+                contains(combined.body(), "\"datasetElements\"");
+                contains(combined.body(), "12345");
+                eq(200, b.post("/wizard/5/datasets/download", csrf, "kind", "zip").statusCode());
+                contains(b.post("/wizard/5/datasets/download", csrf, "kind", "file", "i", "0").body(), "\"upstreamDatasets\"");
+                // the settings survive a project file save and load
+                String project = b.get("/wizard/project").body();
+                contains(project, "\"datasets\"");
+                contains(project, "sourceOrders");
+                Browser other = new Browser("http://127.0.0.1:" + server.port());
+                String c2 = other.csrf("/wizard/1");
+                other.post("/wizard/project", c2, "project", project);
+                String again = other.get("/wizard/5/datasets").body();
+                contains(again, "Account (Operations DGC Glossary)");
+                contains(again, "12345");
+            }
+        });
+
         test("wizard: POSTs need the session's CSRF token; sessions are isolated", () -> {
             try (WebServer server = server()) {
                 String base = "http://127.0.0.1:" + server.port();

@@ -100,6 +100,33 @@ public final class WizardState {
     public final List<Entity> entities = new ArrayList<>();
     public final List<Transform> transformations = new ArrayList<>();
     public final Set<String> acknowledged = new LinkedHashSet<>();
+    public final Datasets datasets = new Datasets();
+
+    /** Settings for the dataset manifests (one per table). Blank database/schema use the defaults a2 and dbo. */
+    public static final class Datasets {
+        public String database = "";
+        public String schema = "";
+        public boolean includeUpstream = true;
+        public String domain = "";
+        public String boundary = "";
+        /** Per table name: values that replace the defaults above. */
+        public final Map<String, Table> tables = new LinkedHashMap<>();
+
+        public static final class Table {
+            public String domain = "";
+            public String boundary = "";
+            public String upstream = "";
+            public String eon = "";
+
+            public boolean isEmpty() {
+                return domain.isBlank() && boundary.isBlank() && upstream.isBlank() && eon.isBlank();
+            }
+        }
+
+        public Table table(String name) {
+            return tables.computeIfAbsent(name, k -> new Table());
+        }
+    }
     public String csrf = "";
     public String flash = "";
     /** Derived from sources and options; recomputed by WizardService. */
@@ -134,6 +161,13 @@ public final class WizardState {
         transformations.addAll(o.transformations);
         acknowledged.clear();
         acknowledged.addAll(o.acknowledged);
+        datasets.database = o.datasets.database;
+        datasets.schema = o.datasets.schema;
+        datasets.includeUpstream = o.datasets.includeUpstream;
+        datasets.domain = o.datasets.domain;
+        datasets.boundary = o.datasets.boundary;
+        datasets.tables.clear();
+        datasets.tables.putAll(o.datasets.tables);
         bundle = o.bundle;
     }
 
@@ -171,6 +205,7 @@ public final class WizardState {
 
     /** Removes empty governance entries so the state and project files stay small. */
     public void compact() {
+        datasets.tables.values().removeIf(Datasets.Table::isEmpty);
         columns.values().removeIf(Gov::isEmpty);
         fields.values().removeIf(Gov::isEmpty);
     }
