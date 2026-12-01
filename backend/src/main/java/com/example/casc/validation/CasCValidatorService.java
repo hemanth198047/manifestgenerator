@@ -81,6 +81,22 @@ public final class CasCValidatorService {
             }
         }
 
+        private static String section(String what) {
+            return what.equals("logical service") ? "logicalServices"
+                    : what.equals("system data element") ? "systemDataElements" : what + "s";
+        }
+
+        private static String notDeclared(String v, String what) {
+            return "'" + v + "' is used here, but the manifest being checked does not define a " + what + " with that name (its "
+                    + section(what) + " section has no '" + v + "'). Names must match exactly, including upper and lower case.";
+        }
+
+        private static String notDeclaredFix(String v, String what) {
+            return "Add a " + what + " called '" + v + "' to the " + section(what) + " section of the manifest"
+                    + (what.equals("logical service") ? " (in the wizard: step 2, Logical services)" : "")
+                    + ", or correct this name so it matches one that is defined.";
+        }
+
         void refs(List<String> l, Set<String> known, String path, String code, String what) {
             List<String> items = nz(l);
             for (int i = 0; i < items.size(); i++) {
@@ -89,16 +105,16 @@ public final class CasCValidatorService {
                 if (blank(v)) {
                     out.add(Finding.error("REQ_BLANK", p, "This reference is blank. A reference must name a " + what + " that is declared in the manifest.", "Delete this entry, or write the name of a declared " + what + "."));
                 } else if (!known.contains(v)) {
-                    out.add(Finding.error(code, p, "'" + v + "' does not match any " + what + " declared in this manifest. Names must match exactly, including upper and lower case.",
-                            "Add a " + what + " called '" + v + "' to the manifest, or correct this name so it matches a declared one."));
+                    out.add(Finding.error(code, p, notDeclared(v, what),
+                            notDeclaredFix(v, what)));
                 }
             }
         }
 
         void ref(String v, Set<String> known, String path, String code, String what) {
             if (v != null && !known.contains(v)) {
-                out.add(Finding.error(code, path, "'" + v + "' does not match any " + what + " declared in this manifest. Names must match exactly, including upper and lower case.",
-                        "Add a " + what + " called '" + v + "' to the manifest, or correct this name so it matches a declared one."));
+                out.add(Finding.error(code, path, notDeclared(v, what),
+                        notDeclaredFix(v, what)));
             }
         }
 
