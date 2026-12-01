@@ -35,6 +35,12 @@ On `/wizard/5/datasets` set the database and schema (empty means `a2` and `dbo`)
 Missing values are reported as warnings, never guessed. Download a ZIP with one file per table, one combined manifest, or a single file. The settings are saved in project files (`datasets`).
 These files are outside the CasC manifest model, so validating one with `validate` shows the expected `UNKNOWN_FIELD` warning.
 
+## Select all and defaults (step 4)
+- **Select all:** the suggested elements and the structure candidates each have a "Select all" box. Ticking rows one by one still works; unticking one row clears Select all. Without JavaScript the Select all box applies to every row.
+- **Defaults (opt-in):** for users who do not want to type each decision. They fill only EMPTY entries and never change what was typed or chosen. The defaults are: description = the description found in the source; logical element = the element whose name equals the suggested name for the column (if it was defined); sensitive data = **No**, except where the name resembles sensitive data (hints), which stays open for review.
+  Use them one by one (the "Use defaults" box on a column row, or "All on this page"), for a whole table or interface ("Save and fill defaults for every column of this table"), or for everything (the button in step 4).
+  Sensitive data = No is an attestation made on your behalf: check it before you export.
+
 ## Unresolved decisions
 Each open decision appears as an `UNRESOLVED_DECISION` warning. Some can be **acknowledged** (for example "no table type set"); acknowledging records that you looked and does not change
 the manifest. Others must be fixed: sources that failed, conflicting tables, interfaces without a direction, and columns whose names resemble sensitive data but have no attestation.

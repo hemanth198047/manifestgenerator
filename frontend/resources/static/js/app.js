@@ -110,4 +110,17 @@ document.addEventListener('DOMContentLoaded', function () {
       reader.readAsText(f, 'UTF-8');
     });
   }
+
+  // "Select all" boxes: data-all="group" toggles every checkbox with data-group="group"; unticking one clears the select-all box.
+  // Without JavaScript the select-all box itself is sent and the server applies it to every row.
+  Array.prototype.forEach.call(document.querySelectorAll('input[data-all]'), function (all) {
+    var group = all.getAttribute('data-all');
+    var items = document.querySelectorAll('input[data-group="' + group + '"]');
+    all.addEventListener('change', function () {
+      Array.prototype.forEach.call(items, function (i) { i.checked = all.checked; });
+    });
+    Array.prototype.forEach.call(items, function (i) {
+      i.addEventListener('change', function () { if (!i.checked) { all.checked = false; } });
+    });
+  });
 });

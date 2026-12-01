@@ -28,6 +28,7 @@ import com.example.casc.wizard.NameSuggester;
 import com.example.casc.wizard.PiiHints;
 import com.example.casc.wizard.ProjectFile;
 import com.example.casc.wizard.DatasetService;
+import com.example.casc.wizard.GovDefaults;
 import com.example.casc.wizard.Reconciler;
 import com.example.casc.wizard.SessionStore;
 import com.example.casc.wizard.SessionStore.Session;
@@ -41,6 +42,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -105,6 +107,15 @@ final class Wizard {
 
     private static String box(String name, String value, boolean on) {
         return "<input type=\"checkbox\" name=\"" + name + "\" value=\"" + h(value) + "\"" + (on ? " checked" : "") + ">";
+    }
+
+    /** A checkbox that belongs to a "select all" group (the script in app.js links them; without JavaScript they work one by one). */
+    private static String boxG(String name, String value, boolean on, String group) {
+        return "<input type=\"checkbox\" name=\"" + name + "\" value=\"" + h(value) + "\" data-group=\"" + group + "\"" + (on ? " checked" : "") + ">";
+    }
+
+    private static String selectAll(String name, String group, String label) {
+        return "<label><input type=\"checkbox\" name=\"" + name + "\" value=\"on\" data-all=\"" + group + "\"> <strong>" + h(label) + "</strong></label>";
     }
 
     private static String sel(String name, List<String> values, String selected) {
@@ -218,6 +229,7 @@ final class Wizard {
             case "/wizard/2" -> { if (post) step2Post(x, f, s); else step2(x, s); }
             case "/wizard/3" -> { if (post) step3Post(x, f, s); else step3(x, s); }
             case "/wizard/4" -> { if (post) step4Post(x, f, s); else step4(x, s); }
+            case "/wizard/4/defaults" -> { if (post) defaultsAll(x, s); else web.text(x, 405, "Method not allowed."); }
             case "/wizard/4/asset" -> { if (post) assetPost(x, f, s); else asset(x, s); }
             case "/wizard/5" -> { if (!post) step5(x, s); else web.text(x, 405, "Method not allowed."); }
             case "/wizard/5/ack" -> { if (post) ack(x, f, s); else web.text(x, 405, "Method not allowed."); }
@@ -550,11 +562,12 @@ final class Wizard {
 
         List<String[]> suggestions = suggestions(st);
         if (!suggestions.isEmpty()) {
-            b.append("<h3>Suggested elements (not confirmed)</h3><p class=\"muted\">Tick the ones you want to add and correct the proposed names. "
-                    + "A suggestion never maps a column to an element by itself.</p><table><thead><tr><th>Add</th><th>Proposed name</th><th>Derived from</th></tr></thead><tbody>");
+            b.append("<h3>Suggested elements (not confirmed)</h3><p class=\"muted\">Tick the ones you want to add, or tick Select all, and correct the proposed names. "
+                    + "A suggestion never maps a column to an element by itself.</p><p>").append(selectAll("sgAll", "sg", "Select all suggested elements"))
+                    .append("</p><table><thead><tr><th>Add</th><th>Proposed name</th><th>Derived from</th></tr></thead><tbody>");
             for (int i = 0; i < suggestions.size(); i++) {
                 String[] sg = suggestions.get(i);
-                b.append("<tr><td>").append(box("sg" + i, "on", false)).append("</td><td>").append(txt("sn" + i, sg[0], 30))
+                b.append("<tr><td>").append(boxG("sg" + i, "on", false, "sg")).append("</td><td>").append(txt("sn" + i, sg[0], 30))
                         .append("<input type=\"hidden\" name=\"sd").append(i).append("\" value=\"").append(h(sg[2])).append("\"></td><td>")
                         .append(h(sg[1])).append("</td></tr>");
             }
@@ -575,10 +588,12 @@ final class Wizard {
             st.entities.forEach(e -> have.add(e.name.toLowerCase(Locale.ROOT)));
             List<RawMetadataBundle.RawStructure> cands = st.bundle.structures().stream().filter(c -> !have.contains(c.name().toLowerCase(Locale.ROOT))).toList();
             if (!cands.isEmpty()) {
-                b.append("<h3>Structure candidates from the sources</h3><p class=\"muted\">Tick a structure to add it as a data entity (name and description only).</p><ul>");
+                b.append("<h3>Structure candidates from the sources</h3><p class=\"muted\">Tick a structure to add it as a data entity (name and description only).</p><p>")
+                        .append(selectAll("csAll", "cs", "Select all structures")).append("</p><ul>");
                 for (int i = 0; i < cands.size(); i++) {
-                    b.append("<li>").append(box("cs" + i, cands.get(i).name(), false)).append(" ").append(h(cands.get(i).name())).append(" <span class=\"muted\">(")
-                            .append(cands.get(i).fields().size()).append(" fields)</span><input type=\"hidden\" name=\"cd").append(i).append("\" value=\"")
+                    b.append("<li>").append(boxG("cs" + i, cands.get(i).name(), false, "cs")).append(" ").append(h(cands.get(i).name())).append(" <span class=\"muted\">(")
+                            .append(cands.get(i).fields().size()).append(" fields)</span><input type=\"hidden\" name=\"cn").append(i).append("\" value=\"").append(h(cands.get(i).name()))
+                            .append("\"><input type=\"hidden\" name=\"cd").append(i).append("\" value=\"")
                             .append(h(cands.get(i).description())).append("\"></li>");
                 }
                 b.append("</ul><input type=\"hidden\" name=\"ncs\" value=\"").append(cands.size()).append("\">");
@@ -597,6 +612,10 @@ final class Wizard {
         b.append("<p class=\"muted\">Lists are comma separated names. References are checked by validation in step 5.</p><p><button type=\"submit\">Save</button></p></form>");
 
         b.append("<h2>Map fields, descriptions and sensitivity</h2>");
+        b.append("<form method=\"post\" action=\"/wizard/4/defaults\">").append(csrf(s))
+                .append("<p>Do not want to enter details? <button type=\"submit\">Fill defaults for every column of every included table and interface</button> "
+                        + "<span class=\"muted\">Only empty entries are filled (source description, matching element, sensitive data = No unless the name resembles sensitive data). "
+                        + "You can still edit each column, or apply defaults one by one on its page.</span></p></form>");
         List<AssetRow> rows = assetRows(st);
         boolean any = false;
         b.append("<ul>");
@@ -689,7 +708,7 @@ final class Wizard {
         int nsg = intOf(first(f, "nsg"), 0, 5000);
         for (int i = 0; i < nsg; i++) {
             String name = first(f, "sn" + i).trim();
-            if (f.containsKey("sg" + i) && !name.isBlank() && have.add(name.toLowerCase(Locale.ROOT))) {
+            if ((f.containsKey("sgAll") || f.containsKey("sg" + i)) && !name.isBlank() && have.add(name.toLowerCase(Locale.ROOT))) {
                 WizardState.Element e = new WizardState.Element();
                 e.name = name;
                 e.description = first(f, "sd" + i).trim();
@@ -714,7 +733,7 @@ final class Wizard {
         ents.forEach(e -> haveEnt.add(e.name.toLowerCase(Locale.ROOT)));
         int ncs = intOf(first(f, "ncs"), 0, 5000);
         for (int i = 0; i < ncs; i++) {
-            String name = first(f, "cs" + i).trim();
+            String name = f.containsKey("csAll") ? first(f, "cn" + i).trim() : first(f, "cs" + i).trim();
             if (!name.isEmpty() && haveEnt.add(name.toLowerCase(Locale.ROOT))) {
                 WizardState.Entity e = new WizardState.Entity();
                 e.name = name;
@@ -798,7 +817,7 @@ final class Wizard {
                 .append("\"><input type=\"hidden\" name=\"p\" value=\"").append(page).append("\"><input type=\"hidden\" name=\"from\" value=\"").append(from)
                 .append("\"><table><thead><tr><th>").append(isTable ? "Column" : "Payload path").append("</th><th>Source description</th><th>Description to use</th>"
                         + "<th>Logical element</th><th>Sensitive data</th><th>PII elements (comma separated)</th><th>Data subject categories</th>")
-                .append(isTable ? "<th>Lineage JSON (unverified)</th>" : "").append("</tr></thead><tbody>");
+                .append(isTable ? "<th>Lineage JSON (unverified)</th>" : "").append("<th>Use defaults<br>").append(selectAll("dfAll", "df", "All on this page")).append("</th></tr></thead><tbody>");
         for (int i = from; i < to; i++) {
             String[] it = items.get(i);
             Gov g = (isTable ? st.columns : st.fields).getOrDefault(AssetKeys.column(key, it[0]), new Gov());
@@ -819,7 +838,7 @@ final class Wizard {
             if (isTable) {
                 b.append("<td>").append(txt("n" + i, g.lineageJson, 18)).append("</td>");
             }
-            b.append("</tr>");
+            b.append("<td>").append(boxG("df" + i, "on", false, "df")).append("</td></tr>");
         }
         b.append("</tbody></table>");
         if (items.isEmpty()) {
@@ -834,7 +853,10 @@ final class Wizard {
             }
             b.append("</p>");
         }
-        b.append("<p><button type=\"submit\">Save this page</button></p></form>");
+        b.append("<p><button type=\"submit\">Save this page</button> "
+                + "<button type=\"submit\" name=\"bulk\" value=\"all\">Save and fill defaults for every " + (isTable ? "column" : "path") + " of this " + (isTable ? "table" : "interface") + "</button></p>"
+                + "<p class=\"muted\">Defaults fill only empty entries and never change what you typed or chose: the description from the source, the logical element whose name equals "
+                + "the suggested name for the column (if you defined it), and sensitive data = No for names that do not resemble sensitive data. Columns flagged for review are left open.</p></form>");
         render(x, 200, s, 4, b.toString());
     }
 
@@ -852,6 +874,10 @@ final class Wizard {
             valid.add(it[0]);
         }
         Map<String, Gov> target = isTable ? st.columns : st.fields;
+        Map<String, String> sourceDesc = new HashMap<>();
+        for (String[] it : governedItems(st, r)) {
+            sourceDesc.put(it[0], it[2]);
+        }
         int from = intOf(first(f, "from"), 0, 1_000_000);
         for (int i = from; i < from + ROWS_PER_PAGE; i++) {
             String name = first(f, "c" + i);
@@ -867,6 +893,9 @@ final class Wizard {
                 Enums.parse(DataSubjectCategory.class, c).ifPresent(g.categories::add);
             }
             g.lineageJson = isTable ? first(f, "n" + i).trim() : "";
+            if (f.containsKey("dfAll") || f.containsKey("df" + i)) {
+                GovDefaults.fill(st, g, name, sourceDesc.get(name));
+            }
             String k = AssetKeys.column(key, name);
             if (g.isEmpty()) {
                 target.remove(k);
@@ -874,8 +903,45 @@ final class Wizard {
                 target.put(k, g);
             }
         }
-        flash(st, "Saved.", false);
+        if (first(f, "bulk").equals("all")) {
+            int n = applyDefaults(st, r);
+            flash(st, "Saved. Defaults were filled in for " + n + " " + (isTable ? "column(s)" : "path(s)") + " of this " + (isTable ? "table" : "interface") + ".", false);
+        } else {
+            flash(st, "Saved.", false);
+        }
         redirect(x, "/wizard/4/asset?k=" + URLEncoder.encode(key, StandardCharsets.UTF_8) + "&p=" + intOf(first(f, "p"), 0, 100_000));
+    }
+
+    /** Fills empty entries of every column or path of one asset with the defaults. Returns how many columns changed. */
+    private int applyDefaults(WizardState st, AssetRow r) {
+        boolean isTable = r.table() != null;
+        Map<String, Gov> target = isTable ? st.columns : st.fields;
+        int n = 0;
+        for (String[] it : governedItems(st, r)) {
+            String k = AssetKeys.column(r.key(), it[0]);
+            Gov g = target.getOrDefault(k, new Gov());
+            if (GovDefaults.fill(st, g, it[0], it[2])) {
+                target.put(k, g);
+                n++;
+            }
+        }
+        return n;
+    }
+
+    private void defaultsAll(HttpExchange x, Session s) throws IOException {
+        WizardState st = s.state;
+        int n = 0;
+        int assets = 0;
+        for (AssetRow r : assetRows(st)) {
+            Asset a = st.asset(r.key());
+            if (!a.included || (r.iface() != null && a.direction == null)) {
+                continue;
+            }
+            assets++;
+            n += applyDefaults(st, r);
+        }
+        flash(st, "Defaults were filled in for " + n + " column(s) or path(s) in " + assets + " table(s) and interface(s). Anything you had already entered was kept.", false);
+        redirect(x, "/wizard/4");
     }
 
     // ------------------------------------------------------------------ step 5: validate and export

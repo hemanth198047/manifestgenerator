@@ -279,6 +279,77 @@ final class WizardWebTests {
             }
         });
 
+        test("wizard: select all suggestions, and optional defaults per column, per table and for everything", () -> {
+            try (WebServer server = server()) {
+                Browser b = new Browser("http://127.0.0.1:" + server.port());
+                String csrf = b.csrf("/wizard/1");
+                sources(b, csrf);
+                Map<Integer, String> keys = keys(b.get("/wizard/3").body());
+                List<String> kv = new ArrayList<>(List.of("rows", String.valueOf(keys.size())));
+                for (Map.Entry<Integer, String> e : keys.entrySet()) {
+                    kv.addAll(List.of("k" + e.getKey(), e.getValue()));
+                    if (e.getValue().contains("|orders|")) {
+                        kv.addAll(List.of("inc" + e.getKey(), "on", "tt" + e.getKey(), "Transaction"));
+                    }
+                }
+                b.post("/wizard/3", csrf, kv.toArray(new String[0]));
+
+                // select all: no suggestion is ticked one by one, yet all of them are added
+                String p4 = b.get("/wizard/4").body();
+                contains(p4, "name=\"sgAll\"");
+                contains(p4, "data-all=\"sg\"");
+                contains(p4, "data-group=\"sg\"");
+                Matcher nm = Pattern.compile("name=\"sn(\\d+)\" value=\"([^\"]*)\"").matcher(p4);
+                List<String> post = new ArrayList<>(List.of("ne", "0", "nent", "0", "nx", "0", "ncs", "0", "sgAll", "on"));
+                int n = 0;
+                List<String> names = new ArrayList<>();
+                while (nm.find()) {
+                    post.addAll(List.of("sn" + nm.group(1), nm.group(2)));
+                    names.add(nm.group(2));
+                    n++;
+                }
+                yes(n >= 2, "the sample sources produce several suggestions");
+                post.addAll(List.of("nsg", String.valueOf(n)));
+                contains(b.post("/wizard/4", csrf, post.toArray(new String[0])).body(), "Governance definitions saved");
+                String after = b.get("/wizard/4").body();
+                for (String name : names) {
+                    contains(after, "value=\"" + name + "\"");
+                }
+
+                // defaults: one by one (ticked row), then every column of the table
+                String ordersKey = keys.values().stream().filter(k -> k.contains("|orders|")).findFirst().orElseThrow();
+                String path = "/wizard/4/asset?k=" + URLEncoder.encode(ordersKey, StandardCharsets.UTF_8);
+                String page = b.get(path).body();
+                contains(page, "name=\"dfAll\"");
+                Matcher cm = Pattern.compile("name=\"c(\\d+)\" value=\"([^\"]*)\"").matcher(page);
+                Map<String, Integer> idx = new LinkedHashMap<>();
+                while (cm.find()) {
+                    idx.put(cm.group(2), Integer.parseInt(cm.group(1)));
+                }
+                int q = idx.get("trade_qty");
+                int c = idx.get("client_id");
+                // typed values win: the description typed for trade_qty is kept, the ticked client_id row gets defaults only where it is allowed
+                HttpResponse<String> one = b.post("/wizard/4/asset", csrf, "k", ordersKey, "p", "0", "from", "0",
+                        "c" + q, "trade_qty", "d" + q, "My own text", "df" + q, "on", "c" + c, "client_id");
+                contains(one.body(), "My own text");
+                contains(one.body(), "<option value=\"Trade Quantity\" selected>");
+                contains(one.body(), "<option value=\"No\" selected>");
+                // bulk for the table: still keeps what was typed
+                HttpResponse<String> all = b.post("/wizard/4/asset", csrf, "k", ordersKey, "p", "0", "from", "0", "c" + q, "trade_qty", "d" + q, "My own text",
+                        "bulk", "all");
+                contains(all.body(), "Defaults were filled in for");
+                contains(all.body(), "My own text");
+                // names that resemble sensitive data stay open for review
+                if (com.example.casc.wizard.PiiHints.hint("client_id") != null) {
+                    Matcher row = Pattern.compile("name=\"c" + c + "\" value=\"client_id\">.*?</tr>", Pattern.DOTALL).matcher(all.body());
+                    yes(row.find(), "client_id row");
+                    yes(!row.group().contains("<option value=\"No\" selected>"), "a flagged column is not set to No by the defaults");
+                }
+                // everything at once
+                contains(b.post("/wizard/4/defaults", csrf).body(), "Defaults were filled in for");
+            }
+        });
+
         test("wizard: POSTs need the session's CSRF token; sessions are isolated", () -> {
             try (WebServer server = server()) {
                 String base = "http://127.0.0.1:" + server.port();
