@@ -11,7 +11,7 @@ None of the steps needs WSL, Git Bash or administrator rights except the optiona
 | 4 | `powershell -File infrastructure\ci\build-without-gradle.ps1` then `$env:CASC_JAR="build\plain\casc-generator.jar"; powershell -File infrastructure\ci\verify.ps1` | all tests pass; the plain-built jar also passes verify | |
 | 5 | Optional: `bash infrastructure/ci/verify.sh` in Git Bash | same hash | |
 | 6 | `infrastructure\launchers\run-cli.bat version`, then `run-cli.bat validate --input "C:\path with spaces\m.json"`, then `echo %ERRORLEVEL%` | version prints; the exit code of `validate` is propagated (0, 1 or 3) | |
-| 7 | `infrastructure\launchers\run-web.bat --port 8080`, open http://127.0.0.1:8080/ in a browser, load the sample sources on Quick draft and the sample manifest on Validate & export | pages render; a manifest downloads; no firewall prompt for loopback | |
+| 7 | `infrastructure\launchers\run-web.bat --port 8080`, open http://127.0.0.1:8080/wizard in a browser, run the sample files through the five steps | pages render; a manifest downloads; no firewall prompt for loopback | |
 | 8 | A Unicode file name: `ingest --input-files ".\spécifications\données.csv"` | the table is named `données`; no garbled characters in the output file | |
 | 9 | Open the output file while the program writes to it (locked file) | a clear error message and exit code 3; no partial file | |
 | 10 | Check out with `core.autocrlf=true`, run step 3 again | same hash (`.gitattributes` forces LF) | |

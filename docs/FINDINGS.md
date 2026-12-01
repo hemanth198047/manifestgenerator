@@ -458,11 +458,11 @@ This file is generated from `FindingGuide.java`; a test fails if they differ.
 
 ## LINEAGE_JSON_INVALID
 
-**Lineage JSON in the decisions is invalid**
+**Lineage JSON typed in the wizard is invalid**
 
 - **What it means:** The text entered for sourcedFromColumns is not valid JSON.
 - **How to fix it:** Fix the JSON or clear the field.
-- **Where to look:** docs/AGENT.md (userInputs of generate_casc_manifest)
+- **Where to look:** docs/WIZARD.md
 
 ## LINEAGE_UNVERIFIED
 

@@ -100,6 +100,8 @@ public final class WizardState {
     public final List<Entity> entities = new ArrayList<>();
     public final List<Transform> transformations = new ArrayList<>();
     public final Set<String> acknowledged = new LinkedHashSet<>();
+    public String csrf = "";
+    public String flash = "";
     /** Derived from sources and options; recomputed by WizardService. */
     public RawMetadataBundle bundle;
 

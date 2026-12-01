@@ -86,6 +86,6 @@ Each tool is one of the application's own commands, run in the same process, so 
 
 ## Limits and notes
 - Large outputs are cut at 20,000 characters with a note; the agent narrows the request (a smaller path, fewer files).
-- The draft flow stops at `draft_manifest`: services, table types, PII, attestations and similar decisions are not made by the tools. Use the `generate_casc_manifest` tool contract (its `userInputs`) for those.
+- The draft flow stops at `draft_manifest`: services, table types, PII, attestations and similar decisions are not made by the tools. Use the wizard (`casc-generator web`) or the `generate_casc_manifest` tool contract for those.
 - Copilot's agent and MCP settings differ slightly between VS Code, IntelliJ and the CLI and change between releases. If a setting is not where this page says, search the Copilot documentation for "MCP servers" in your IDE; the server itself does not change.
 - The separate `casc-generator tools` / `tool` commands (three JSON contracts for scripts) are **not** this server; they take inline text and never read files.

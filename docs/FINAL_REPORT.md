@@ -49,7 +49,7 @@ and `java -m jdk.jartool/sun.tools.jar.Main` (the same tools the scripts use thr
 | PDF | Apache PDFBox | Unavailable | Provide a text export | n/a |
 | HTML, Confluence pages | HTML parser | Unavailable | Markdown, text or CSV export | n/a |
 | SQL DML and transformation lineage | SQL parser | Unavailable | Reported, not analysed | n/a |
-| Browser wizard (5 steps), project files | n/a | Removed on 1 Dec 2026 (D-073); the engine remains for agents | n/a | n/a |
+| Browser wizard (5 steps), project files | none | Baseline | n/a | Tests (Linux); no real browser |
 | Agent tool contracts (CLI and HTTP) | none | Baseline | Strict error codes | Tests (Linux) |
 | Claude and Copilot instruction files | none | Supplied | n/a | Consistency tests; not tried in an agent |
 | MCP server | approved MCP host or SDK | Not implemented, pending approval | Use CLI or HTTP | n/a |
@@ -62,7 +62,7 @@ and `java -m jdk.jartool/sun.tools.jar.Main` (the same tools the scripts use thr
 | Build and test with Gradle | `./gradlew jar unitTests` | `gradlew.bat jar unitTests` | **Not run** | **Not run** |
 | Build and test without Gradle | `bash infrastructure/ci/build-without-gradle.sh` | `powershell -File infrastructure\ci\build-without-gradle.ps1` | Run: 125 tests pass | **Not run** (script never executed) |
 | Verify a jar and the output hash | `bash infrastructure/ci/verify.sh` | `powershell -File infrastructure\ci\verify.ps1` | Run: passed | **Not run** |
-| Web UI | `java -jar build/libs/casc-generator.jar web` | `java -jar build\libs\casc-generator.jar web` | Run: pages, API checked with HTTP | **Not run** |
+| Web UI | `java -jar build/libs/casc-generator.jar web` | `java -jar build\libs\casc-generator.jar web` | Run: pages, wizard, API checked with HTTP | **Not run** |
 | CLI draft | `... ingest --input-files ./specs --db-name DB --default-schema s --output m.json` | same with backslashes | Run | **Not run** |
 | Launchers | `infrastructure/launchers/run-cli.sh`, `run-web.sh` | `run-cli.bat`, `run-web.bat` | Run (spaces in path, exit codes) | **Not run** |
 | Equivalent output | SHA-256 `dc6bdaf5...957806e` | must match | Recorded | **Awaiting** |

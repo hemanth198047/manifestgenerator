@@ -82,4 +82,4 @@ For actual MCP over stdio, the specification requires stdout to carry only proto
 `infrastructure/ci/` holds the scripts any pipeline can run. `.github/workflows/ci.yml` is an optional GitHub-hosted wrapper that uses no marketplace actions. See `infrastructure/ci/README.md`.
 
 ## What is not provided
-An interactive command-line wizard was left out: it would not suit agents or CI. The CLI never prompts. (The browser wizard was removed on 1 Dec 2026, D-073.)
+An interactive command-line wizard was left out: the browser wizard covers that workflow, and an interactive prompt would not suit agents or CI. The CLI never prompts.

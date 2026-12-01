@@ -24,6 +24,7 @@ Also available at runtime: web home page, `GET /api/capabilities` and `casc-gene
 | Claude skill and Copilot instruction files | none | Supplied, text only | n/a | Consistency tests executed; not tried in a real agent |
 | MCP server | approved MCP host or SDK | Not implemented, pending approval | Use the CLI or HTTP contracts | n/a |
 | CI scripts and optional GitHub workflow | none | Supplied | n/a | Scripts executed on Linux; workflow and Windows not executed |
+| Five-step wizard (session state, reconciliation, governance) | none | Baseline | Reported inline | Tests executed (Linux), no real browser |
 | Project save and restore (JSON file) | none | Baseline | Strict load errors | Tests executed (Linux) |
 | Clipboard copy in step 5 | browser API | Optional, off unless `--allow-clipboard` | Button absent | Server side tested; browser behaviour not |
 | System key generation | none | Baseline, on request, provisional policy | n/a | Tests executed (Linux) |

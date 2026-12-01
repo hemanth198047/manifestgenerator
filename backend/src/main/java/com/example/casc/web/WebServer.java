@@ -19,6 +19,8 @@ import com.example.casc.ingest.SourceInput;
 import com.example.casc.net.HttpUrlFetcher;
 import com.example.casc.net.UrlFetcher;
 import com.example.casc.net.UrlPolicy;
+import com.example.casc.wizard.SessionStore;
+import com.example.casc.wizard.WizardService;
 import com.example.casc.json.Json;
 import com.example.casc.json.JsonException;
 import com.example.casc.manifest.ManifestMapper.ReadResult;
@@ -56,9 +58,13 @@ import java.util.regex.Pattern;
 public final class WebServer implements AutoCloseable {
 
     /** urlPolicy null (or with an empty allowlist) disables URL sources. */
-    public record Config(String bind, int port, int maxBodyBytes, UrlPolicy urlPolicy) {
+    public record Config(String bind, int port, int maxBodyBytes, UrlPolicy urlPolicy, boolean allowClipboard) {
         public Config(String bind, int port, int maxBodyBytes) {
-            this(bind, port, maxBodyBytes, null);
+            this(bind, port, maxBodyBytes, null, false);
+        }
+
+        public Config(String bind, int port, int maxBodyBytes, UrlPolicy urlPolicy) {
+            this(bind, port, maxBodyBytes, urlPolicy, false);
         }
 
         public static Config defaults() {
@@ -75,6 +81,7 @@ public final class WebServer implements AutoCloseable {
     private final ExportService export = ExportService.standard();
     private final CapabilityService capabilities = new CapabilityService();
     private final DraftPipeline pipeline;
+    private final Wizard wizard;
     private final boolean loopbackOnly;
 
     private static final class BodyTooLarge extends Exception {
@@ -92,6 +99,28 @@ public final class WebServer implements AutoCloseable {
             t.setDaemon(true);
             return t;
         });
+        this.wizard = new Wizard(new WebSupport() {
+            @Override
+            public String readBody(HttpExchange x) throws Exception {
+                return WebServer.this.readBody(x);
+            }
+
+            @Override
+            public void page(HttpExchange x, int status, String title, String template, Map<String, String> values) throws IOException {
+                WebServer.this.page(x, status, title, template, values);
+            }
+
+            @Override
+            public void send(HttpExchange x, int status, String type, byte[] body) throws IOException {
+                WebServer.this.send(x, status, type, body);
+            }
+
+            @Override
+            public void text(HttpExchange x, int status, String body) throws IOException {
+                WebServer.this.text(x, status, body);
+            }
+        }, new SessionStore(200, 2L * 60 * 60 * 1000, System::currentTimeMillis), new WizardService(pipeline), pipeline,
+                config.allowClipboard());
         server.setExecutor(pool);
         server.createContext("/", this::handle);
     }
@@ -136,6 +165,10 @@ public final class WebServer implements AutoCloseable {
         }
         if (method.equals("POST") && !sameOrigin(x)) {
             text(x, 403, "Cross-origin request rejected.");
+            return;
+        }
+        if (path.equals("/wizard") || path.startsWith("/wizard/")) {
+            wizard.handle(x, path);
             return;
         }
         if (path.startsWith("/api/tool/")) {

@@ -15,7 +15,7 @@ public final class TestRunner {
         com.example.casc.ingest.OpenApiTests.register();
         com.example.casc.wizard.WizardTests.register();
         IngestAppTests.register();
-        WebLayoutTests.register();
+        WizardWebTests.register();
         ToolTests.register();
         SkillFileTests.register();
         SkillFileTests.registerSync();

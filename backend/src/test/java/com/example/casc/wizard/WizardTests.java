@@ -65,6 +65,17 @@ public final class WizardTests {
     }
 
     public static void register() {
+        test("suggestions: names are split and expanded, never applied", () -> {
+            eq("Trade Quantity", NameSuggester.suggest("TRADE_QTY"));
+            eq("Client Identifier", NameSuggester.suggest("clientId"));
+            eq("Created At", NameSuggester.suggest("order.created_at"));
+            eq("Sku", NameSuggester.suggest("items[].sku"));
+            eq("Cust Name", NameSuggester.suggest("CUST_NM"));
+            eq("Identifier", NameSuggester.suggest("ID"));
+            eq("", NameSuggester.suggest("  "));
+            eq("", NameSuggester.suggest(null));
+        });
+
         test("pii hints are hints only", () -> {
             yes(PiiHints.hint("email_address") != null, "email");
             yes(PiiHints.hint("Home-Phone") != null, "phone");
@@ -222,6 +233,76 @@ public final class WizardTests {
             st.sources.removeIf(s -> s.name().equals("schema.sql"));
             yes(SERVICE.ingest(st) >= 2, "asset and column decisions dropped");
             yes(!st.assets.containsKey(key), "gone");
+        });
+
+        test("project file: round trip and strict loading", () -> {
+            WizardState st = sampleState();
+            decide(st);
+            String ok = AssetKeys.table(table(st, "orders"));
+            st.asset(ok).tableType = TargetTableType.REFERENCE;
+            WizardState.Gov g = st.column(AssetKeys.column(ok, "client_id"));
+            g.attestation = Attestation.YES;
+            g.pii.add("Email");
+            g.categories.add(DataSubjectCategory.THIRD_PARTY);
+            g.lineageJson = "{\"a\":1}";
+            st.asset(AssetKeys.iface(iface(st, "listTrades"))).direction = InterfaceType.SOURCING;
+            st.field(AssetKeys.column(AssetKeys.iface(iface(st, "listTrades")), "tradeId")).element = "Trade Quantity";
+            WizardState.Transform t = new WizardState.Transform();
+            t.name = "Roll";
+            t.sources.add("Trade Quantity");
+            st.transformations.add(t);
+            st.acknowledged.add("no-table-type");
+            st.options.put("dialect", "oracle");
+            String json = Json.write(ProjectFile.toTree(st));
+            WizardState back = ProjectFile.fromTree(Json.parse(json));
+            eq(json, Json.write(ProjectFile.toTree(back)));
+            eq("EON-1234", back.system.eonId);
+            eq(DatabaseType.ORACLE, back.system.databaseType);
+            eq(Attestation.YES, back.columns.get(AssetKeys.column(ok, "client_id")).attestation);
+            eq("", back.csrf);
+            SERVICE.ingest(back);
+            eq(Json.write(com.example.casc.manifest.ManifestMapper.toTree(SERVICE.assemble(st).manifest())),
+                    Json.write(com.example.casc.manifest.ManifestMapper.toTree(SERVICE.assemble(back).manifest())));
+
+            for (String bad : List.of("[]", "{\"projectVersion\":2}", "{\"projectVersion\":1,\"surprise\":1}",
+                    "{\"projectVersion\":1,\"sources\":[{\"name\":1}]}", "{\"projectVersion\":1,\"options\":{\"dialect\":\"mysql\"}}",
+                    "{\"projectVersion\":1,\"assets\":[{\"key\":\"k\",\"tableType\":\"transaction\"}]}",
+                    "{\"projectVersion\":1,\"columns\":[{\"key\":\"k\",\"categories\":[\"Nobody\"]}]}",
+                    "{\"projectVersion\":1,\"services\":[{\"name\":\"a\",\"onPrem\":\"yes\"}]}",
+                    "{\"projectVersion\":1,\"assets\":[{\"included\":true}]}")) {
+                throwsA(IllegalArgumentException.class, () -> ProjectFile.fromTree(Json.parse(bad)));
+            }
+            try {
+                ProjectFile.fromTree(Json.parse("{\"projectVersion\":1,\"assets\":[{\"key\":\"k\",\"tableType\":\"transaction\"}]}"));
+            } catch (IllegalArgumentException e) {
+                contains(e.getMessage(), "$.assets[0].tableType");
+            }
+        });
+
+        test("sessions: isolated, unguessable, expiring and capped", () -> {
+            AtomicLong now = new AtomicLong(1000);
+            SessionStore store = new SessionStore(3, 5000, now::get);
+            SessionStore.Session a = store.create();
+            SessionStore.Session b = store.create();
+            yes(a.id.length() >= 43 && !a.id.equals(b.id), "ids are long and unique");
+            yes(!a.state.csrf.equals(b.state.csrf) && a.state.csrf.length() >= 30, "csrf tokens differ");
+            a.state.system.name = "A";
+            eq("", store.get(b.id).orElseThrow().state.system.name);
+            eq("A", store.get(a.id).orElseThrow().state.system.name);
+            yes(store.get("nope").isEmpty() && store.get(null).isEmpty(), "unknown ids");
+            now.addAndGet(4000);
+            store.get(a.id);                       // touching keeps a alive
+            now.addAndGet(2000);
+            yes(store.get(a.id).isPresent(), "touched session survives");
+            yes(store.get(b.id).isEmpty(), "idle session expired");
+            SessionStore.Session c = store.create();
+            SessionStore.Session d = store.create();
+            SessionStore.Session e = store.create();
+            eq(3, store.size());
+            yes(store.get(a.id).isEmpty(), "oldest session evicted at the cap");
+            yes(store.get(c.id).isPresent() && store.get(d.id).isPresent() && store.get(e.id).isPresent(), "newer sessions kept");
+            store.remove(c.id);
+            eq(2, store.size());
         });
     }
 }

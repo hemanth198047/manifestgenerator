@@ -12,7 +12,7 @@
 - Environment isolation: the CLI reads `CASC_BIND`, `CASC_PORT`, `CASC_INPUT_ROOT`, `CASC_URL_ALLOW` through an injectable supplier (`Cli.run(..., env)`); every test passes an empty environment.
   The full suite passes with all of those variables set to bad values. Before this change, a machine with `CASC_INPUT_ROOT` set made several CLI tests fail.
 - Failure reports: a failing test prints the file and line, CLI assertions print the exit code with the command's stdout and stderr, and `-Dcasc.test.trace=true` adds the full stack trace.
-- Browser layout (headless Chrome 1 Dec 2026, run by hand, not part of the suite): the Home, Quick draft and Validate pages (the wizard has since been removed) at 1100, 900, 700 and 520 px wide, light and dark, with the sample sources loaded. Before the fix step 5 overflowed below ~1190 px and the dark theme had unreadable buttons; after it no element passes the window edge at any of those widths. Chrome only: Edge, Firefox, Safari and a real Windows display were not tried. The suite guards the stylesheet rules (`WizardWebTests`), not the rendering.
+- Browser layout (headless Chrome 1 Dec 2026, run by hand, not part of the suite): every wizard step at 1100, 900, 700 and 520 px wide, light and dark, with the sample sources loaded. Before the fix step 5 overflowed below ~1190 px and the dark theme had unreadable buttons; after it no element passes the window edge at any of those widths. Chrome only: Edge, Firefox, Safari and a real Windows display were not tried. The suite guards the stylesheet rules (`WizardWebTests`), not the rendering.
 - Gradle: `gradle --offline jar unitTests unitTestsSeparateLoaders` was run for the first time on 1 Dec 2026 (Gradle 8.14.3, JDK 21, Linux): the jar builds and 171 of 171 tests pass in both modes. The `-Padapters` wiring was not run.
 - Line endings: the whole suite was also run on a copy of the repository converted to CRLF (samples, docs, sources, hash file) with a UTF-8 byte-order mark on the skill file. It exposed two problems, now fixed:
   the docs test could not find the frontmatter, and a multi-line CSV value kept its `\r\n`, so the draft manifest (and its hash) differed from a Linux checkout. All 125 tests pass in that setup.
@@ -30,8 +30,9 @@
 - CI scripts: `infrastructure/ci/build-without-gradle.sh` ran here (with the JDK compiler and jar modules supplied through its override variables), compiled, passed all tests and packaged a jar;
   `infrastructure/ci/verify.sh` then passed against that jar, including the manifest hash.
 - Wizard engine tests (no web): assembly of only decided content, EON ID and name never in the manifest, malformed lineage JSON reported, decisions and acknowledgement rules, table conflicts,
-  system keys with collision checks.
-- Web layout test: stylesheet rules (wrapping, narrow windows, theme contrast), rule-code cells in findings tables, and no `/wizard` route or link. The browser wizard and its tests were removed on 1 Dec 2026 (D-073).
+  system keys with collision checks, project file round trip and strict loading, session isolation, expiry and cap.
+- Wizard web tests with cookie jars: a full five-step run, cookie attributes, CSRF enforcement, isolation between two sessions, escaping of hostile input, conflicts and bad lineage blocking
+  download, project save/reset/restore, large manifest preview cap, clipboard button only when allowed.
 - A real defect was found and fixed through these tests: the server did not accept quoted cookie values (sent by Java's cookie jar); it does now.
 - Packaged jar smoke test with curl: session cookie, CSRF 403/303 behaviour, a 3,000-table state (step 3 in about 0.2 s, step 5 in about 1 s), a 6 MB POST rejected with 413.
 - URL tests use a JDK-only local HTTP server: allowlist matching, prohibited addresses and DNS answers, redirects (loop, off-list, metadata), timeouts, size limit,
@@ -49,7 +50,7 @@
 - Real internal hosts, corporate proxies, internal certificate authorities and real Confluence or wiki servers. Only a local test server and one self-signed server were used.
 - HTTPS redirect downgrade refusal is implemented but has no automated test (the test server speaks http only).
 - Proxy configuration through the JVM properties was not exercised.
-- Real browsers: rendering of the Sources page, the JavaScript (file loaders), SameSite enforcement and accessibility. Only HTTP-level checks were run.
+- Real browsers: rendering of the Sources and wizard pages, the JavaScript (file loaders, project loader, copy button), SameSite enforcement and accessibility. Only HTTP-level checks were run.
 - Multi-user behaviour under load and long-running sessions (only the session cap and expiry logic are tested).
 - Dialect coverage is still one synthetic sample per dialect; real OpenAPI documents from your gateways were not tried.
 
