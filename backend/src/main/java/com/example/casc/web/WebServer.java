@@ -371,7 +371,7 @@ public final class WebServer implements AutoCloseable {
         }
         b.append("<table><thead><tr><th>Rule</th><th>Path</th><th>Message</th><th>Suggested correction</th></tr></thead><tbody>");
         for (Finding f : list) {
-            b.append("<tr><td><code>").append(Html.esc(f.code())).append("</code></td><td><code>")
+            b.append("<tr><td class=\"rule\"><code>").append(Html.esc(f.code())).append("</code></td><td><code>")
                     .append(Html.esc(f.path())).append("</code></td><td>").append(Html.esc(f.message()))
                     .append("</td><td>").append(Html.esc(f.suggestion())).append("</td></tr>");
         }

@@ -109,6 +109,32 @@ final class WizardWebTests {
     }
 
     static void register() {
+        test("wizard: the layout fits any window width and stays readable in dark mode (stylesheet rules)", () -> {
+            try (WebServer server = server()) {
+                Browser b = new Browser("http://127.0.0.1:" + server.port());
+                var res = b.get("/static/css/app.css");
+                eq(200, res.statusCode());
+                contains(res.headers().firstValue("Content-Type").orElse(""), "text/css");
+                String css = res.body();
+                // long unbreakable text (rule paths such as databases[0].schemas[0]...) must wrap, not widen the page
+                yes(Pattern.compile("th, td \\{[^}]*overflow-wrap: anywhere").matcher(css).find(), "table cells wrap long paths");
+                // very narrow windows and high zoom: a wide table scrolls inside itself
+                yes(Pattern.compile("@media \\(max-width: 7\\d\\d px\\)|@media \\(max-width: 720px\\)").matcher(css).find(), "narrow-window rule");
+                contains(css, "table { display: block; overflow-x: auto; }");
+                // text on the accent colour must be readable in BOTH themes: the dark theme has a pale accent
+                contains(css, "--on-accent: #ffffff");
+                contains(css, "--on-accent: #0b1220");
+                yes(!Pattern.compile("(background: var\\(--accent\\);[^}]*color: #fff)").matcher(css).find(), "no white text on the accent colour");
+                contains(css, ".wizard-steps li.current a { background: var(--accent); color: var(--on-accent); }");
+                contains(css, "td.rule { white-space: nowrap;");
+                // the findings tables mark their rule-code cells
+                Browser w = new Browser("http://127.0.0.1:" + server.port());
+                String csrf = w.csrf("/wizard/1");
+                w.post("/wizard/1", csrf, "name", "t.sql", "text", "CREATE TABLE s.t (a INT);");
+                contains(w.get("/wizard/5").body(), "<td class=\"rule\"><code>");
+            }
+        });
+
         test("wizard: a full run through the five steps", () -> {
             try (WebServer server = server()) {
                 String base = "http://127.0.0.1:" + server.port();
