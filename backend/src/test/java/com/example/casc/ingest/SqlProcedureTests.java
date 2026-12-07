@@ -86,6 +86,25 @@ public final class SqlProcedureTests {
             yes(noNoise(b), "no noise");
         });
 
+        test("procedures: tables used but not defined are listed once with their procedures, and defining them removes them from the list", () -> {
+            String proc = "CREATE PROCEDURE trade.load_summary() BEGIN INSERT INTO trade.summary SELECT o.id FROM trade.orders o JOIN [dbo].[Clients] c ON c.id = o.id; END;\n"
+                    + "CREATE PROCEDURE trade.refresh() BEGIN DELETE FROM trade.summary; SELECT 1 FROM dual; SELECT * FROM sys.objects; CALL trade.load_summary(); END;\n";
+            RawMetadataBundle b = sql("auto", proc);
+            List<ProcedureTables.Missing> m = ProcedureTables.find(b);
+            eq(List.of("trade.orders", "dbo.Clients", "trade.summary"), m.stream().map(ProcedureTables.Missing::table).toList());
+            eq(List.of("trade.load_summary", "trade.refresh"), m.get(2).procedures());
+            IngestTests.expect(b, "SQL_PROCEDURE_TABLE_UNDEFINED");
+            long warnings = b.findings().stream().filter(f -> f.code().equals("SQL_PROCEDURE_TABLE_UNDEFINED")).count();
+            eq(3L, warnings);
+            RawMetadataBundle both = SourceIngestionService.baseline().ingest(List.of(SourceInput.of("p.sql", proc),
+                    SourceInput.of("t.sql", "CREATE TABLE trade.summary (id INT);\nCREATE TABLE trade.orders (id INT);\n")), IngestOptions.defaults());
+            eq(List.of("dbo.Clients"), ProcedureTables.find(both).stream().map(ProcedureTables.Missing::table).toList());
+            // a definition in another source and a view both count as defined; an unqualified use matches any schema
+            RawMetadataBundle unq = SourceIngestionService.baseline().ingest(List.of(SourceInput.of("p.sql", "CREATE PROCEDURE p AS BEGIN SELECT 1 FROM orders; END;\n"),
+                    SourceInput.of("t.sql", "CREATE VIEW trade.orders AS SELECT 1 AS a;\n")), IngestOptions.defaults());
+            eq(0, ProcedureTables.find(unq).size());
+        });
+
         test("procedures: every statement is scanned only; nothing in the body is executed or leaks into tables, and a damaged header is reported", () -> {
             RawMetadataBundle b = sql("auto", "CREATE PROCEDURE ( ) AS BEGIN SELECT 1; END;\nCREATE TABLE a.t (x INT);\n");
             IngestTests.expect(b, "SQL_PROCEDURE_UNREADABLE");

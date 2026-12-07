@@ -130,6 +130,30 @@ final class WizardWebTests {
             }
         });
 
+        test("wizard: tables used by procedures but not defined are listed, definitions can be added in step 1, and the tables then go on like any other", () -> {
+            try (WebServer server = server()) {
+                Browser b = new Browser("http://127.0.0.1:" + server.port());
+                String csrf = b.csrf("/wizard/1");
+                String proc = "CREATE PROCEDURE trade.load_summary() BEGIN INSERT INTO trade.summary SELECT id FROM trade.orders; END;\n";
+                String page = b.post("/wizard/1", csrf, "name", "p.sql", "text", proc, "hasHeader", "true", "dialect", "auto", "delimiter", "auto", "mode", "auto").body();
+                contains(page, "Tables used by procedures but not defined (2)");
+                contains(page, "Add the missing table definitions");
+                eq(0, b.get("/wizard/3").body().split("trade\\.orders", -1).length - 1);
+                contains(b.postRaw("/wizard/1/definitions", form(csrf, "defText", "")).body(), "Paste the definitions");
+                String after = b.post("/wizard/1/definitions", csrf, "defName", "orders.sql", "defText", "CREATE TABLE trade.orders (id INT, qty INT);").body();
+                contains(after, "Definitions added as orders.sql");
+                contains(after, "1 table(s) used by procedures are still not defined");
+                contains(after, "Tables used by procedures but not defined (1)");
+                String done = b.post("/wizard/1/definitions", csrf, "defName", "orders.sql", "defText", "CREATE TABLE trade.summary (id INT);").body();
+                contains(done, "orders (2).sql");
+                contains(done, "Every table used by the procedures is now defined");
+                yes(!done.contains("Add the missing table definitions"), "the form goes away once nothing is missing");
+                contains(b.get("/wizard/3").body(), "trade.orders");
+                eq(405, b.get("/wizard/1/definitions").statusCode());
+                eq(403, new Browser("http://127.0.0.1:" + server.port()).postRaw("/wizard/1/definitions", form("bad", "defText", "x")).statusCode());
+            }
+        });
+
         test("wizard: stored procedures are offered in step 4, become transformations only when ticked, and an old manifest is carried from step 1", () -> {
             try (WebServer server = server()) {
                 Browser b = new Browser("http://127.0.0.1:" + server.port());

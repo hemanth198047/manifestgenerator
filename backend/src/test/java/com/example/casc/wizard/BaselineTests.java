@@ -72,6 +72,19 @@ public final class BaselineTests {
     }
 
     public static void register() {
+        test("procedures: ingest lists the tables that no source defines and asks for their definitions", () -> {
+            java.nio.file.Path dir = tempDir("casc-undefined");
+            java.nio.file.Path sql = dir.resolve("p.sql");
+            java.nio.file.Files.writeString(sql, "CREATE PROCEDURE trade.load() BEGIN INSERT INTO trade.summary SELECT id FROM trade.orders; END;\n");
+            String text = cli(0, "ingest", "--input-files", sql.toString());
+            contains(text, "Tables used by stored procedures but not defined in any source (2):");
+            contains(text, "trade.summary  (used by trade.load)");
+            contains(text, "Please provide their definitions");
+            java.nio.file.Path defs = dir.resolve("t.sql");
+            java.nio.file.Files.writeString(defs, "CREATE TABLE trade.summary (id INT);\nCREATE TABLE trade.orders (id INT);\n");
+            yes(!cli(0, "ingest", "--input-files", sql.toString(), "--input-files", defs.toString()).contains("not defined in any source"), "nothing missing once defined");
+        });
+
         test("baseline: ingest --baseline carries decisions, lists the differences and writes the new draft; with no sources the old manifest is the structure", () -> {
             java.nio.file.Path dir = tempDir("casc-baseline");
             java.nio.file.Path old = dir.resolve("old.json");

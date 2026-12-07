@@ -112,6 +112,19 @@ document.addEventListener('DOMContentLoaded', function () {
       reader.readAsText(f, 'UTF-8');
     });
   }
+  var defFile = document.getElementById('defFile');
+  var defText = document.getElementById('defText');
+  if (defFile && defText) {
+    defFile.addEventListener('change', function () {
+      var f = defFile.files[0];
+      if (!f) { return; }
+      var name = document.getElementById('defName');
+      if (name) { name.value = f.name; }
+      var reader = new FileReader();
+      reader.onload = function () { defText.value = reader.result; };
+      reader.readAsText(f, 'UTF-8');
+    });
+  }
   var projectFile = document.getElementById('projectFile');
   var projectText = document.getElementById('projectText');
   if (projectFile && projectText) {

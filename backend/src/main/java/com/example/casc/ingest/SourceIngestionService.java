@@ -226,6 +226,11 @@ public final class SourceIngestionService {
                         "Decide which source is authoritative, or rename one of the tables."));
             }
         }
+        for (ProcedureTables.Missing t : ProcedureTables.find(m)) {
+            extra.add(Finding.warning("SQL_PROCEDURE_TABLE_UNDEFINED", t.source() + ":" + t.location(),
+                    "Table '" + t.table() + "' is used by " + String.join(", ", t.procedures()) + " but no source defines it, so it has no columns.",
+                    "Add its definition as another source (CREATE TABLE statements or a CSV data dictionary), then read the sources again."));
+        }
         if (extra.isEmpty()) {
             return m;
         }

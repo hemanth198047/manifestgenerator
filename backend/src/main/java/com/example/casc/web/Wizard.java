@@ -242,6 +242,7 @@ final class Wizard {
         switch (path) {
             case "/wizard" -> redirect(x, "/wizard/1");
             case "/wizard/1" -> { if (post) step1Post(x, f, s); else step1(x, s); }
+            case "/wizard/1/definitions" -> { if (post) definitionsPost(x, f, s); else web.text(x, 405, "Method not allowed."); }
             case "/wizard/2" -> { if (post) step2Post(x, f, s); else step2(x, s); }
             case "/wizard/3" -> { if (post) step3Post(x, f, s); else step3(x, s); }
             case "/wizard/4" -> { if (post) step4Post(x, f, s); else step4(x, s); }
@@ -310,6 +311,14 @@ final class Wizard {
         if (st.bundle != null) {
             b.append(TracePage.baselineHtml(st.baselineReport));
             b.append(WebServer.bundleHtml(st.bundle, List.of(), st.options, false));
+            if (!com.example.casc.ingest.ProcedureTables.find(st.bundle).isEmpty()) {
+                b.append("<h2>Add the missing table definitions</h2><form method=\"post\" action=\"/wizard/1/definitions\">").append(csrf(s))
+                        .append("<p class=\"muted\">Paste CREATE TABLE statements (or a CSV data dictionary) for the tables listed above, or load a file. "
+                                + "They are added as a source; tables that are still missing stay listed. Then the tables go through steps 3 and 4 like any other.</p>"
+                                + "<p><input type=\"file\" id=\"defFile\" accept=\".sql,.csv,.tsv,.txt,.md\"> <label>Name <input type=\"text\" name=\"defName\" id=\"defName\" value=\"\" size=\"24\" placeholder=\"table-definitions.sql\"></label></p>"
+                                + "<p><textarea id=\"defText\" name=\"defText\" rows=\"6\" spellcheck=\"false\" placeholder=\"CREATE TABLE trade.orders (id INT, qty INT);\"></textarea></p>"
+                                + "<p><button type=\"submit\">Add definitions</button></p></form>");
+            }
             b.append("<p><a class=\"button\" href=\"/wizard/2\">Continue to step 2</a></p>");
         }
         b.append("<h2>Restore a saved project</h2><form method=\"post\" action=\"/wizard/project\">").append(csrf(s))
@@ -366,6 +375,52 @@ final class Wizard {
         }
         int dropped = svc.ingest(st);
         flash(st, "Sources saved and inspected." + (dropped > 0 ? " " + dropped + " decision(s) were dropped because their source changed." : ""), false);
+        saved(x, st, "/wizard/1");
+    }
+
+    /** Adds pasted or loaded table definitions as one more source, then reads all sources again. */
+    private void definitionsPost(HttpExchange x, Map<String, List<String>> f, Session s) throws Exception {
+        WizardState st = s.state;
+        String text = first(f, "defText");
+        String name = first(f, "defName").trim();
+        if (text.isBlank()) {
+            flash(st, "Paste the definitions or load a file first.", true);
+            redirect(x, "/wizard/1");
+            return;
+        }
+        if (name.isEmpty()) {
+            name = "table-definitions.sql";
+        }
+        if (name.length() > 200 || name.contains("/") || name.contains("\\") || name.chars().anyMatch(Character::isISOControl)) {
+            flash(st, "The source name must be a plain label of at most 200 characters.", true);
+            redirect(x, "/wizard/1");
+            return;
+        }
+        long chars = text.length();
+        for (SourceInput in : st.sources) {
+            chars += in.size();
+        }
+        if (chars > MAX_SOURCE_CHARS) {
+            flash(st, "The sources are larger than " + MAX_SOURCE_CHARS + " characters in total.", true);
+            redirect(x, "/wizard/1");
+            return;
+        }
+        String label = name;
+        int n = 2;
+        while (true) {
+            final String candidate = label;
+            if (st.sources.stream().noneMatch(in -> in.name().equals(candidate))) {
+                break;
+            }
+            int dot = name.lastIndexOf('.');
+            label = dot > 0 ? name.substring(0, dot) + " (" + n++ + ")" + name.substring(dot) : name + " (" + n++ + ")";
+        }
+        int before = st.bundle == null ? 0 : com.example.casc.ingest.ProcedureTables.find(st.bundle).size();
+        st.sources.add(SourceInput.of(label, text));
+        svc.ingest(st);
+        int after = com.example.casc.ingest.ProcedureTables.find(st.bundle).size();
+        flash(st, "Definitions added as " + label + ". " + (after == 0 ? "Every table used by the procedures is now defined." : after + " table(s) used by procedures are still not defined.")
+                + (after >= before && before > 0 ? " Check that the names match (schema and table)." : ""), false);
         saved(x, st, "/wizard/1");
     }
 

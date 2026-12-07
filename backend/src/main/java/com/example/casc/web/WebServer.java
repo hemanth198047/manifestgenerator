@@ -671,6 +671,15 @@ public final class WebServer implements AutoCloseable {
                         .append("</td><td>").append(Html.esc(p.source() + ", " + p.location())).append("</td></tr>");
             }
             h.append("</tbody></table><p class=\"muted\">Add them as transformations in the wizard (step 4).</p>");
+            List<com.example.casc.ingest.ProcedureTables.Missing> missing = com.example.casc.ingest.ProcedureTables.find(b);
+            if (!missing.isEmpty()) {
+                h.append("<h3>Tables used by procedures but not defined (").append(missing.size())
+                        .append(")</h3><p>No source defines these tables, so they have no columns yet. Please provide their definitions (CREATE TABLE statements or a CSV data dictionary) as more sources.</p><ul>");
+                for (com.example.casc.ingest.ProcedureTables.Missing t : missing) {
+                    h.append("<li><code>").append(Html.esc(t.table())).append("</code> <span class=\"muted\">used by ").append(Html.esc(String.join(", ", t.procedures()))).append("</span></li>");
+                }
+                h.append("</ul>");
+            }
         }
         if (!b.structures().isEmpty()) {
             h.append("<h3>Structure candidates (").append(b.structures().size()).append(") &ndash; not relational tables</h3>");

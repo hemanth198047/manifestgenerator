@@ -1134,6 +1134,14 @@ public final class Cli {
                         + (p.calls().isEmpty() ? "" : "; calls " + String.join(", ", p.calls())) + (p.dynamicSql() ? "; builds SQL at run time" : "")
                         + " (" + p.source() + ", " + p.location() + ")");
             }
+            List<com.example.casc.ingest.ProcedureTables.Missing> missing = com.example.casc.ingest.ProcedureTables.find(bundle);
+            if (!missing.isEmpty()) {
+                out.println("Tables used by stored procedures but not defined in any source (" + missing.size() + "):");
+                for (var t : missing) {
+                    out.println("  " + t.table() + "  (used by " + String.join(", ", t.procedures()) + ")");
+                }
+                out.println("Please provide their definitions (CREATE TABLE statements or a CSV data dictionary) as more --input-files and run ingest again.");
+            }
             printReport(new ValidationReport(bundle.findings()), out);
         }
         if (DraftPipeline.hasErrors(bundle)) {
