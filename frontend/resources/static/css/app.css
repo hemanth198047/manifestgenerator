@@ -38,3 +38,34 @@ td input[type=text], td input:not([type]), td select { width: 100%; box-sizing: 
 @media (prefers-color-scheme: dark) { .hint { color: #f0b85a; } }
 .muted { opacity: 0.7; }
 @media (max-width: 720px) { table { display: block; overflow-x: auto; } }
+
+/* Provenance (how the manifest was built). Colours differ by letter and by hue so they work without colour vision. */
+:root { --c-source: #1f4fbf; --c-you: #1b7a43; --c-none: #8a6d00; --c-source-bg: #e3ecfb; --c-you-bg: #def5e5; --c-none-bg: #f1ecd9; }
+@media (prefers-color-scheme: dark) {
+  :root { --c-source: #8db1ff; --c-you: #6fd39a; --c-none: #e3c15a; --c-source-bg: #1d2c4a; --c-you-bg: #1d3d2a; --c-none-bg: #3a3418; }
+}
+.chip { display: inline-block; min-width: 1.2rem; text-align: center; border-radius: 3px; padding: 0 0.3rem; font-weight: 700; font-size: 0.8rem; border: 1px solid currentColor; }
+.chip.o-source { color: var(--c-source); background: var(--c-source-bg); }
+.chip.o-you { color: var(--c-you); background: var(--c-you-bg); }
+.chip.o-none { color: var(--c-none); background: var(--c-none-bg); }
+.chip.o-over { color: #b3261e; background: transparent; }
+td.o-source { background: var(--c-source-bg); }
+td.o-you { background: var(--c-you-bg); }
+td.o-none { background: var(--c-none-bg); }
+.trace-legend .chip { margin-left: 0.8rem; }
+svg.trace-flow { width: 100%; height: auto; max-width: 56rem; }
+svg.trace-bar { width: 100%; max-width: 14rem; height: 0.9rem; vertical-align: middle; border: 1px solid var(--line); }
+.trace-group > summary svg.trace-bar { margin-left: 0.4rem; }
+.tr-box { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+.tr-box.tr-src { stroke: var(--c-source); fill: var(--c-source-bg); }
+.tr-box.tr-you { stroke: var(--c-you); fill: var(--c-you-bg); }
+.tr-box.tr-mix, .tr-box.tr-out, .tr-box.tr-chk { stroke: var(--accent); }
+.tr-h { font: 700 14px system-ui, sans-serif; fill: var(--fg); }
+.tr-t { font: 12px system-ui, sans-serif; fill: var(--fg); }
+.tr-arrow { stroke: var(--fg); stroke-width: 1.5; }
+.tr-head { fill: var(--fg); }
+.f-source { fill: var(--c-source); }
+.f-you { fill: var(--c-you); }
+.f-none { fill: var(--c-none); }
+table.trace-grid td { min-width: 7rem; }
+table.trace-grid code { font-size: 0.7rem; }

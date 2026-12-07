@@ -109,6 +109,28 @@ final class WizardWebTests {
     }
 
     static void register() {
+        test("wizard: the trace page draws the flow, marks every value by origin and is linked from step 5", () -> {
+            try (WebServer server = server()) {
+                Browser b = new Browser("http://127.0.0.1:" + server.port());
+                String csrf = b.csrf("/wizard/1");
+                sources(b, csrf);
+                var res = b.get("/wizard/trace");
+                eq(200, res.statusCode());
+                String html = res.body();
+                contains(html, "How your manifest was built");
+                contains(html, "class=\"trace-flow\"");
+                contains(html, "chip o-source");
+                contains(html, "chip o-none");
+                contains(html, "Left out of the manifest");
+                contains(html, "databases[0].schemas[0].tables[0].columns[0]");
+                yes(!html.contains(" style=\""), "no inline styles (the page policy forbids them)");
+                eq("default-src 'self'", res.headers().firstValue("Content-Security-Policy").orElse(""));
+                contains(b.get("/wizard/5").body(), "href=\"/wizard/trace\"");
+                contains(b.get("/wizard/trace?gaps=1").body(), "How your manifest was built");
+                eq(405, b.postRaw("/wizard/trace", form(csrf)).statusCode());
+            }
+        });
+
         test("wizard: the layout fits any window width and stays readable in dark mode (stylesheet rules)", () -> {
             try (WebServer server = server()) {
                 Browser b = new Browser("http://127.0.0.1:" + server.port());

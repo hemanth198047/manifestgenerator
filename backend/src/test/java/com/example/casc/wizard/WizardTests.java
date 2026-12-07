@@ -65,6 +65,59 @@ public final class WizardTests {
     }
 
     public static void register() {
+        test("provenance: every value is marked as source, your decision or not set, and each path points into the exported manifest", () -> {
+            WizardState st = sampleState();
+            decide(st);
+            RawTable orders = table(st, "orders");
+            String key = AssetKeys.table(orders);
+            st.asset(key).tableType = TargetTableType.TRANSACTION;
+            String col = orders.columns().get(0).name();
+            WizardState.Gov g = st.column(AssetKeys.column(key, col));
+            g.description = "Typed by the user";
+            g.element = "Trade Quantity";
+            g.attestation = Attestation.NO;
+            // exclude one other table so it must appear under "left out"
+            RawTable other = st.bundle.tables().stream().filter(x -> x.kind().equals("TABLE") && !x.name().equals("orders")).findFirst().orElseThrow();
+            st.asset(AssetKeys.table(other)).included = false;
+            Provenance.Report r = Provenance.build(st);
+            yes(!r.tables().isEmpty(), "tables are reported");
+            yes(r.left().stream().anyMatch(l -> l.what().endsWith(other.name()) && l.why().contains("excluded")), "the excluded table is listed with the reason");
+            yes(r.tables().stream().noneMatch(t -> t.name().endsWith(other.name())), "the excluded table is not in the trace");
+            Object root = Json.parse(SERVICE.review(st, "json").result().content());
+            int checked = 0;
+            for (Provenance.Group grp : r.tables()) {
+                for (Provenance.Row row : grp.rows()) {
+                    var name = com.example.casc.json.JsonPath.select(root, row.path() + ".physicalName");
+                    eq(1, name.size());
+                    eq(row.name(), String.valueOf(name.get(0).value()));
+                    for (Provenance.Cell c : row.cells()) {
+                        var m = com.example.casc.json.JsonPath.select(root, row.path() + "." + c.field());
+                        if (c.origin() == Provenance.Origin.NOT_SET) {
+                            yes(m.isEmpty() || m.get(0).value() == null, "no value in the manifest for " + row.path() + "." + c.field());
+                        } else {
+                            yes(!m.isEmpty() && m.get(0).value() != null, "a value in the manifest for " + row.path() + "." + c.field());
+                        }
+                        checked++;
+                    }
+                }
+            }
+            yes(checked > 10, "cells were checked");
+            Provenance.Group og = r.tables().stream().filter(t -> t.name().endsWith("orders")).findFirst().orElseThrow();
+            Provenance.Cell type = og.own().stream().filter(c -> c.field().equals("targetTableType")).findFirst().orElseThrow();
+            eq(Provenance.Origin.YOU, type.origin());
+            Provenance.Row row = og.rows().stream().filter(x -> x.name().equals(col)).findFirst().orElseThrow();
+            Provenance.Cell d = row.cells().stream().filter(c -> c.field().equals("description")).findFirst().orElseThrow();
+            eq(Provenance.Origin.YOU, d.origin());
+            eq("Typed by the user", d.value());
+            Provenance.Cell el = row.cells().stream().filter(c -> c.field().equals("systemDataElement")).findFirst().orElseThrow();
+            eq(Provenance.Origin.YOU, el.origin());
+            eq(Provenance.Origin.SOURCE, row.cells().get(0).origin());
+            yes(r.flow().fromSource() > 0 && r.flow().fromYou() >= 3 && r.flow().notSet() > 0, "totals add up from the cells");
+            // without sources there is nothing to trace, and nothing throws
+            Provenance.Report empty = Provenance.build(new WizardState());
+            yes(empty.tables().isEmpty() && empty.interfaces().isEmpty(), "empty state");
+        });
+
         test("suggestions: names are split and expanded, never applied", () -> {
             eq("Trade Quantity", NameSuggester.suggest("TRADE_QTY"));
             eq("Client Identifier", NameSuggester.suggest("clientId"));

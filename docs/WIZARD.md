@@ -41,6 +41,9 @@ These files are outside the CasC manifest model, so validating one with `validat
   Use them one by one (the "Use defaults" box on a column row, or "All on this page"), for a whole table or interface ("Save and fill defaults for every column of this table"), or for everything (the button in step 4).
   Sensitive data = No is an attestation made on your behalf: check it before you export.
 
+## How the manifest was built (traceability page)
+`/wizard/trace` (linked from step 5 and the wizard toolbar) shows where every value in the manifest comes from: **S** read from a source file (with file and line), **Y** your decision in the wizard, **-** not set, and **!** a description you typed that replaced a source description. It has a flow picture (sources and decisions combined into the manifest, then local checks), a coverage bar per table, a grid per table and interface with the exact manifest path of each row, a list of everything left out and why (views, excluded tables, interfaces without a direction, excluded fields, unreadable sources) and a "Show only columns with gaps" switch. It only reads your state. It shows where values come from, not whether they are correct.
+
 ## Unresolved decisions
 Each open decision appears as an `UNRESOLVED_DECISION` warning. Some can be **acknowledged** (for example "no table type set"); acknowledging records that you looked and does not change
 the manifest. Others must be fixed: sources that failed, conflicting tables, interfaces without a direction, and columns whose names resemble sensitive data but have no attestation.

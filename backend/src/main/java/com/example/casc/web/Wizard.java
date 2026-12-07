@@ -30,6 +30,7 @@ import com.example.casc.wizard.ProjectFile;
 import com.example.casc.wizard.DatasetService;
 import com.example.casc.wizard.GovDefaults;
 import com.example.casc.wizard.Reconciler;
+import com.example.casc.wizard.Provenance;
 import com.example.casc.wizard.SessionStore;
 import com.example.casc.wizard.SessionStore.Session;
 import com.example.casc.wizard.WizardService;
@@ -189,7 +190,7 @@ final class Wizard {
             nav.append("<li").append(i == step ? " class=\"current\"" : "").append("><a href=\"/wizard/").append(i).append("\">")
                     .append(i).append(". ").append(h(names[i - 1])).append("</a></li>");
         }
-        nav.append("</ol><div class=\"wizard-tools\"><a href=\"/wizard/project\">Save project file</a>"
+        nav.append("</ol><div class=\"wizard-tools\"><a href=\"/wizard/trace\">How the manifest was built</a><a href=\"/wizard/project\">Save project file</a>"
                 + "<form method=\"post\" action=\"/wizard/reset\">" + csrf(s) + "<button type=\"submit\">Start over</button></form></div>");
         Map<String, String> v = new LinkedHashMap<>();
         v.put("stepNav", nav.toString());
@@ -233,6 +234,7 @@ final class Wizard {
             case "/wizard/4/asset" -> { if (post) assetPost(x, f, s); else asset(x, s); }
             case "/wizard/5" -> { if (!post) step5(x, s); else web.text(x, 405, "Method not allowed."); }
             case "/wizard/5/ack" -> { if (post) ack(x, f, s); else web.text(x, 405, "Method not allowed."); }
+            case "/wizard/trace" -> { if (post) web.text(x, 405, "Method not allowed."); else trace(x, s); }
             case "/wizard/5/keys" -> { if (post) keys(x, s); else web.text(x, 405, "Method not allowed."); }
             case "/wizard/6" -> { if (post) datasetsPost(x, f, s); else datasets(x, s); }
             case "/wizard/6/download" -> { if (post) datasetsDownload(x, f, s); else web.text(x, 405, "Method not allowed."); }
@@ -1009,9 +1011,31 @@ final class Wizard {
         b.append("<form method=\"post\" action=\"/wizard/5/keys\">").append(csrf(s))
                 .append("<p class=\"muted\">System keys are optional. This fills in only the missing ones for services, elements, interfaces, entities and transformations, "
                         + "as lower-case slugs with a kind prefix and a number on collision. Keys you typed are never changed.</p><button type=\"submit\">Generate missing system keys</button></form>");
+        b.append("<p><a class=\"button\" href=\"/wizard/trace\">See how this manifest was built</a> "
+                + "<span class=\"muted\">Where every value comes from: your sources or your decisions.</span></p>");
         b.append("<p><a class=\"button\" href=\"/wizard/6\">Continue to step 6: Dataset manifests</a> "
                 + "<span class=\"muted\">Optional: one manifest per table with a <code>datasets</code> section.</span></p>");
         render(x, 200, s, 5, b.toString());
+    }
+
+    private void trace(HttpExchange x, Session s) throws Exception {
+        WizardState st = s.state;
+        WizardService.Review rv;
+        try {
+            rv = svc.review(st, "json");
+        } catch (CapabilityUnavailableException e) {
+            flash(st, e.getMessage(), true);
+            redirect(x, "/wizard/5");
+            return;
+        }
+        var rep = rv.result().report();
+        long open = rv.decisions().stream().filter(d -> !d.acknowledgeable() || !st.acknowledged.contains(d.id())).count();
+        boolean gaps = WebServer.query(x, "gaps", "").equals("1");
+        String body = TracePage.render(Provenance.build(st), gaps, String.valueOf(rep.errors().size()), String.valueOf(rep.warnings().stream()
+                .filter(w -> !w.code().equals("UNRESOLVED_DECISION")).count()), String.valueOf(open));
+        String toggle = gaps ? "<p><a class=\"button\" href=\"/wizard/trace\">Show all columns</a></p>"
+                : "<p><a class=\"button\" href=\"/wizard/trace?gaps=1\">Show only columns with gaps</a></p>";
+        render(x, 200, s, 5, body.replace("<h2>Tables</h2>", "<h2>Tables</h2>" + toggle));
     }
 
     private void ack(HttpExchange x, Map<String, List<String>> f, Session s) throws Exception {
