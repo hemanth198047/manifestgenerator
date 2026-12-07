@@ -126,6 +126,19 @@ public final class SqlProcedureTests {
             eq(0, ProcedureTables.find(cyc).size());
         });
 
+        test("procedures: a SQL Server procedure that ends with END and no semicolon or GO does not swallow the tables defined after it", () -> {
+            String s = "CREATE PROCEDURE dbo.p AS BEGIN SELECT id FROM dbo.orders END\nCREATE TABLE dbo.orders (id INT);\nCREATE TABLE dbo.other (id INT);\n";
+            RawMetadataBundle b = sql("sqlserver", s);
+            eq(2, b.tables().size());
+            eq(1, b.procedures().size());
+            eq(0, ProcedureTables.find(b).size());
+            yes(b.findings().stream().noneMatch(f -> f.code().equals("SQL_DUPLICATE_TABLE")), "no duplicate");
+            // with a statement after END on the same line, and with a body that follows END
+            RawMetadataBundle c = sql("sqlserver", "CREATE PROCEDURE dbo.p AS BEGIN SELECT id FROM dbo.orders; END CREATE TABLE dbo.orders (id INT)");
+            eq(1, c.tables().size());
+            eq(0, ProcedureTables.find(c).size());
+        });
+
         test("procedures: every statement is scanned only; nothing in the body is executed or leaks into tables, and a damaged header is reported", () -> {
             RawMetadataBundle b = sql("auto", "CREATE PROCEDURE ( ) AS BEGIN SELECT 1; END;\nCREATE TABLE a.t (x INT);\n");
             IngestTests.expect(b, "SQL_PROCEDURE_UNREADABLE");

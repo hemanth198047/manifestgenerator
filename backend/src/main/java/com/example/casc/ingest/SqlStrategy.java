@@ -369,7 +369,8 @@ public final class SqlStrategy implements SourceIngestionStrategy {
             if (cur.isEmpty() && t.isWord("CREATE") && SqlProcedures.starts(tokens, i)) {
                 int e = SqlProcedures.end(tokens, i);
                 out.add(new ArrayList<>(tokens.subList(i, e)));
-                i = e + 1;
+                boolean ended = e < tokens.size() && (tokens.get(e).isSymbol(';') || tokens.get(e).isSymbol(SqlProcedures.HARD));
+                i = ended ? e + 1 : e;
                 depth = 0;
                 continue;
             }

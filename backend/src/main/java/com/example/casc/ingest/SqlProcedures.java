@@ -25,6 +25,9 @@ final class SqlProcedures {
     private static final Set<String> KINDS = Set.of("PROCEDURE", "PROC", "FUNCTION", "TRIGGER", "PACKAGE");
     private static final Set<String> NOT_PROC = Set.of("TABLE", "VIEW", "INDEX", "SEQUENCE", "TYPE", "SCHEMA", "DATABASE", "SYNONYM", "ROLE", "USER", "DOMAIN", "STAGE");
     private static final Set<String> NEXT_DDL = Set.of("CREATE", "ALTER", "DROP", "COMMENT", "GRANT", "REVOKE");
+    /** Words that start a new statement; a procedure that ends with END and no ';' or GO stops before one of them. */
+    private static final Set<String> NEW_STATEMENT = Set.of("CREATE", "ALTER", "DROP", "COMMENT", "GRANT", "REVOKE", "INSERT", "UPDATE", "DELETE", "SELECT",
+            "MERGE", "TRUNCATE", "EXEC", "EXECUTE", "USE", "SET", "DECLARE");
     private static final Set<String> END_QUALIFIERS = Set.of("IF", "LOOP", "WHILE", "REPEAT", "FOR");
     private static final Set<String> RESERVED_AFTER_NAME = Set.of("WHERE", "JOIN", "INNER", "LEFT", "RIGHT", "FULL", "CROSS", "ON", "GROUP", "ORDER", "HAVING",
             "UNION", "LIMIT", "SET", "USING", "SELECT", "WITH", "NATURAL", "OUTER", "FETCH", "WINDOW", "QUALIFY", "FOR", "INTERSECT", "EXCEPT", "MINUS", "VALUES",
@@ -61,7 +64,7 @@ final class SqlProcedures {
         return false;
     }
 
-    /** Index of the token that ends the statement (a ';' or a terminator), or the size of the list. */
+    /** Index of the token that ends the statement: a ';' or terminator (skipped by the caller), the first token of the next statement when none was written, or the size of the list. */
     static int end(List<Token> toks, int start) {
         boolean pack = false;
         for (int j = start + 1; j < toks.size() && j < start + 14; j++) {
@@ -97,7 +100,8 @@ final class SqlProcedures {
                     depth--;
                     if (depth <= 0 && sawBegin && !pack) {
                         int e = k + 1;
-                        while (e < toks.size() && !toks.get(e).isSymbol(';') && !sentinel(toks.get(e))) {
+                        while (e < toks.size() && !toks.get(e).isSymbol(';') && !sentinel(toks.get(e))
+                                && !(toks.get(e).type() == Type.WORD && NEW_STATEMENT.contains(up(toks.get(e))))) {
                             e++;
                         }
                         return e;
