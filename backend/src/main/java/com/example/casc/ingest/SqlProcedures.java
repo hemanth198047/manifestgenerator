@@ -116,6 +116,18 @@ final class SqlProcedures {
         return toks.size();
     }
 
+    /** The tables and views a SELECT reads (FROM, JOIN), as written. Used to look through a view; the SELECT is scanned like a procedure body. */
+    public static List<String> readsOf(List<Token> select, String source, String location) {
+        try {
+            List<Token> t = new ArrayList<>(SqlTokenizer.tokenize("CREATE PROCEDURE casc_view_scan AS BEGIN", "auto"));
+            t.addAll(select);
+            RawProcedure p = analyze(t, source, location);
+            return p == null ? List.of() : p.reads();
+        } catch (SqlException e) {
+            return List.of();
+        }
+    }
+
     private static String join(List<String> parts) {
         return String.join(".", parts);
     }

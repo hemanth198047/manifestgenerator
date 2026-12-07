@@ -109,6 +109,7 @@ public final class SqlStrategy implements SourceIngestionStrategy {
         String desc;
         int line;
         final Map<String, Col> cols = new LinkedHashMap<>();
+        List<String> uses = List.of();      // views: the tables and views the SELECT reads
     }
 
     private static final class Fail extends Exception {
@@ -317,7 +318,7 @@ public final class SqlStrategy implements SourceIngestionStrategy {
             for (Col c : t.cols.values()) {
                 cols.add(new RawColumn(c.name, c.type, false, c.nullable, c.pk, c.desc, "line " + c.line));
             }
-            b.table(new RawTable(t.db, t.schema, t.name, t.kind, t.desc, List.copyOf(cols), in.name(), "line " + t.line));
+            b.table(new RawTable(t.db, t.schema, t.name, t.kind, t.desc, List.copyOf(cols), in.name(), "line " + t.line, t.uses));
             if (t.kind.equals("VIEW")) {
                 views++;
             }
@@ -803,6 +804,7 @@ public final class SqlStrategy implements SourceIngestionStrategy {
             throw new Fail("Expected AS in CREATE VIEW");
         }
         List<Token> sel = c.rest();
+        v.uses = SqlProcedures.readsOf(sel, x.source, "line " + x.line);
         List<Item> items = null;
         List<String> from = null;
         String alias = null;

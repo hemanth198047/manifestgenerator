@@ -666,15 +666,15 @@ public final class WebServer implements AutoCloseable {
                     .append(") &ndash; scanned, never run; the tables are hints for review</h3><table><thead><tr><th>Name</th><th>Kind</th><th>Reads</th><th>Writes</th><th>Calls</th><th>Location</th></tr></thead><tbody>");
             for (RawMetadataBundle.RawProcedure p : b.procedures()) {
                 h.append("<tr><td>").append(Html.esc(com.example.casc.wizard.Procedures.name(p))).append(p.dynamicSql() ? " <span class=\"hint\">builds SQL at run time</span>" : "")
-                        .append("</td><td>").append(Html.esc(p.kind().toLowerCase(java.util.Locale.ROOT))).append("</td><td>").append(Html.esc(String.join(", ", p.reads())))
-                        .append("</td><td>").append(Html.esc(String.join(", ", p.writes()))).append("</td><td>").append(Html.esc(String.join(", ", p.calls())))
+                        .append("</td><td>").append(Html.esc(p.kind().toLowerCase(java.util.Locale.ROOT))).append("</td><td>").append(Html.esc(com.example.casc.wizard.Procedures.refs(p.reads(), b)))
+                        .append("</td><td>").append(Html.esc(com.example.casc.wizard.Procedures.refs(p.writes(), b))).append("</td><td>").append(Html.esc(String.join(", ", p.calls())))
                         .append("</td><td>").append(Html.esc(p.source() + ", " + p.location())).append("</td></tr>");
             }
             h.append("</tbody></table><p class=\"muted\">Add them as transformations in the wizard (step 4).</p>");
             List<com.example.casc.ingest.ProcedureTables.Missing> missing = com.example.casc.ingest.ProcedureTables.find(b);
             if (!missing.isEmpty()) {
-                h.append("<h3>Tables used by procedures but not defined (").append(missing.size())
-                        .append(")</h3><p>No source defines these tables, so they have no columns yet. Please provide their definitions (CREATE TABLE statements or a CSV data dictionary) as more sources.</p><ul>");
+                h.append("<h3>Tables and views used by procedures but not defined (").append(missing.size())
+                        .append(")</h3><p>No source defines these tables or views, so they have no columns yet. Please provide their definitions (CREATE TABLE or CREATE VIEW statements, or a CSV data dictionary) as more sources.</p><ul>");
                 for (com.example.casc.ingest.ProcedureTables.Missing t : missing) {
                     h.append("<li><code>").append(Html.esc(t.table())).append("</code> <span class=\"muted\">used by ").append(Html.esc(String.join(", ", t.procedures()))).append("</span></li>");
                 }

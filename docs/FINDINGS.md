@@ -986,10 +986,10 @@ This file is generated from `FindingGuide.java`; a test fails if they differ.
 
 ## SQL_PROCEDURE_TABLE_UNDEFINED
 
-**Table used by a procedure has no definition**
+**Table or view used by a procedure has no definition**
 
-- **What it means:** A stored procedure reads or writes this table, but none of the sources defines it (no CREATE TABLE and no data dictionary row). The name comes from scanning the code, so it may also be a synonym or a table in another database. The table has no columns in the manifest.
-- **How to fix it:** Add the definition of the table as another source (CREATE TABLE statements or a CSV data dictionary) and read the sources again. In wizard step 1 there is a box for it. Ignore the warning if the table does not belong in this manifest.
+- **What it means:** A stored procedure reads or writes this table or view, directly or through a view that is defined, but none of the sources defines it (no CREATE TABLE, no CREATE VIEW and no data dictionary row). The name comes from scanning the code, so it may also be a synonym or a table in another database. It has no columns in the manifest.
+- **How to fix it:** Add the definition as another source (CREATE TABLE or CREATE VIEW statements, or a CSV data dictionary) and read the sources again. In wizard step 1 there is a box for it. Ignore the warning if the table does not belong in this manifest.
 - **Where to look:** docs/UPDATING.md
 
 ## SQL_PROCEDURE_UNREADABLE

@@ -57,7 +57,7 @@ public final class CapabilityService {
                 new Capability("SQL ingestion (documented subset)", Status.AVAILABLE,
                         "CREATE TABLE/VIEW, ALTER TABLE ADD, COMMENT ON, PRIMARY KEY. Other statements are reported, never guessed."),
                 new Capability("Stored procedure, function and trigger scan", Status.AVAILABLE,
-                        "Procedures, functions, triggers and packages are scanned, never run: tables read, written and called, as table-level hints (dynamic SQL is flagged, not followed). Tables they use that no source defines are listed and their definitions asked for. They become transformations only when chosen in wizard step 4 (docs/UPDATING.md)."),
+                        "Procedures, functions, triggers and packages are scanned, never run: tables read, written and called, as table-level hints (dynamic SQL is flagged, not followed). Views they read are looked through to the tables behind them. Tables and views that no source defines are listed and their definitions asked for. They become transformations only when chosen in wizard step 4 (docs/UPDATING.md)."),
                 dml,
                 new Capability("Update from an earlier manifest", Status.AVAILABLE,
                         "Start from an earlier manifest: sources give the structure and its decisions are carried to what still exists (matched by name, once); new and removed items are listed. Wizard step 1, ingest --baseline FILE and the baseline field of generate_casc_manifest (docs/UPDATING.md)."),

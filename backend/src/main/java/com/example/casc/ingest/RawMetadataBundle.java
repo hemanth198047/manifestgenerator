@@ -23,7 +23,15 @@ public record RawMetadataBundle(List<SourceInfo> sources, List<RawTable> tables,
 
     /** kind: TABLE or VIEW. database and schema may be null. */
     public record RawTable(String database, String schema, String name, String kind, String description,
-                           List<RawColumn> columns, String source, String location) {}
+                           List<RawColumn> columns, String source, String location, List<String> uses) {
+        public RawTable {
+            uses = uses == null ? List.of() : List.copyOf(uses);
+        }
+
+        public RawTable(String database, String schema, String name, String kind, String description, List<RawColumn> columns, String source, String location) {
+            this(database, schema, name, kind, description, columns, source, location, List.of());
+        }
+    }
 
     /** A candidate logical term or field definition that is not tied to a table. Needs review. */
     public record RawTerm(String name, String description, String source, String location) {}

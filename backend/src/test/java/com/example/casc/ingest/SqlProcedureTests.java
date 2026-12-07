@@ -105,6 +105,27 @@ public final class SqlProcedureTests {
             eq(0, ProcedureTables.find(unq).size());
         });
 
+        test("procedures: a view that a procedure reads is looked through to the tables behind it; undefined views and the tables behind views are asked for", () -> {
+            String ddl = "CREATE TABLE trade.orders (id INT, client_id INT);\n"
+                    + "CREATE VIEW trade.v_open AS SELECT o.id, c.name FROM trade.orders o JOIN trade.clients c ON c.id = o.client_id;\n"
+                    + "CREATE VIEW trade.v_outer AS SELECT id FROM trade.v_open;\n"
+                    + "CREATE PROCEDURE trade.report() BEGIN INSERT INTO trade.out_tbl SELECT id FROM trade.v_outer; SELECT * FROM trade.v_gone; END;\n";
+            RawMetadataBundle b = sql("auto", ddl);
+            eq(List.of("trade.orders", "trade.clients"), b.tables().stream().filter(t -> t.name().equals("v_open")).findFirst().get().uses());
+            eq(List.of("trade.v_open"), b.tables().stream().filter(t -> t.name().equals("v_outer")).findFirst().get().uses());
+            List<ProcedureTables.Missing> m = ProcedureTables.find(b);
+            eq(List.of("trade.clients", "trade.v_gone", "trade.out_tbl"), m.stream().map(ProcedureTables.Missing::table).toList());
+            eq(List.of("trade.report (through view trade.v_outer)"), m.get(0).procedures());
+            eq("trade.v_outer (view over trade.v_open)", ProcedureTables.describe(b, "trade.v_outer"));
+            eq("trade.orders (table)", ProcedureTables.describe(b, "trade.orders"));
+            eq("trade.v_gone (not defined)", ProcedureTables.describe(b, "trade.v_gone"));
+            eq("view", ProcedureTables.kindOf(b, "TRADE.V_OPEN"));
+            contains(com.example.casc.wizard.Procedures.description(b.procedures().get(0), b), "Reads: trade.v_outer (view over trade.v_open)");
+            // a cycle of views does not loop
+            RawMetadataBundle cyc = sql("auto", "CREATE VIEW a.v1 AS SELECT x FROM a.v2;\nCREATE VIEW a.v2 AS SELECT x FROM a.v1;\nCREATE PROCEDURE a.p() BEGIN SELECT x FROM a.v1; END;\n");
+            eq(0, ProcedureTables.find(cyc).size());
+        });
+
         test("procedures: every statement is scanned only; nothing in the body is executed or leaks into tables, and a damaged header is reported", () -> {
             RawMetadataBundle b = sql("auto", "CREATE PROCEDURE ( ) AS BEGIN SELECT 1; END;\nCREATE TABLE a.t (x INT);\n");
             IngestTests.expect(b, "SQL_PROCEDURE_UNREADABLE");

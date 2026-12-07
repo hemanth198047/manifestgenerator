@@ -509,9 +509,9 @@ public final class FindingGuide {
           "The procedure runs statements that it builds as text (EXECUTE IMMEDIATE, EXEC(...), sp_executesql or PREPARE), so the tables it reads or writes cannot be listed completely.",
           "Check the procedure by hand and add any missing tables to the transformation description.",
           "docs/INGESTION.md");
-        e("SQL_PROCEDURE_TABLE_UNDEFINED", "Table used by a procedure has no definition",
-          "A stored procedure reads or writes this table, but none of the sources defines it (no CREATE TABLE and no data dictionary row). The name comes from scanning the code, so it may also be a synonym or a table in another database. The table has no columns in the manifest.",
-          "Add the definition of the table as another source (CREATE TABLE statements or a CSV data dictionary) and read the sources again. In wizard step 1 there is a box for it. Ignore the warning if the table does not belong in this manifest.",
+        e("SQL_PROCEDURE_TABLE_UNDEFINED", "Table or view used by a procedure has no definition",
+          "A stored procedure reads or writes this table or view, directly or through a view that is defined, but none of the sources defines it (no CREATE TABLE, no CREATE VIEW and no data dictionary row). The name comes from scanning the code, so it may also be a synonym or a table in another database. It has no columns in the manifest.",
+          "Add the definition as another source (CREATE TABLE or CREATE VIEW statements, or a CSV data dictionary) and read the sources again. In wizard step 1 there is a box for it. Ignore the warning if the table does not belong in this manifest.",
           "docs/UPDATING.md");
         e("SQL_PROCEDURE_UNREADABLE", "Procedure header not readable",
           "The name after CREATE PROCEDURE, FUNCTION, TRIGGER or PACKAGE could not be read, so the procedure was not listed.",

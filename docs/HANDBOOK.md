@@ -17,7 +17,7 @@ Do not type generated files: `gradlew`, `gradlew.bat` and `gradle/wrapper/*` com
 | Transfer restrictions | Everything is plain text typed by hand: no Base64, archives or downloads |
 
 ## Size and a recommended way to type it
-141 files and about 21180 lines in the inventory. Plan for several sessions.
+141 files and about 21283 lines in the inventory. Plan for several sessions.
 Type in this order and stop at each checkpoint:
 1. Build files and the `domain`, `profile`, `json`, `validation`, `manifest` and `output` packages: the core. Checkpoint A: compile.
 2. `ingest`, `net`, `wizard`, `agent` and `app`: the engines. Checkpoint B: compile.
@@ -58,14 +58,14 @@ A small generator script was considered and rejected: the files are not repetiti
 | 25 | `backend/src/main/java/com/example/casc/ingest/IngestRequest.java` | 113 | Common |
 | 26 | `backend/src/main/java/com/example/casc/ingest/InputFiles.java` | 130 | Common |
 | 27 | `backend/src/main/java/com/example/casc/ingest/OpenApiStrategy.java` | 318 | Common |
-| 28 | `backend/src/main/java/com/example/casc/ingest/ProcedureTables.java` | 96 | Common |
-| 29 | `backend/src/main/java/com/example/casc/ingest/RawMetadataBundle.java` | 278 | Common |
+| 28 | `backend/src/main/java/com/example/casc/ingest/ProcedureTables.java` | 139 | Common |
+| 29 | `backend/src/main/java/com/example/casc/ingest/RawMetadataBundle.java` | 286 | Common |
 | 30 | `backend/src/main/java/com/example/casc/ingest/SourceIngestionService.java` | 241 | Common |
 | 31 | `backend/src/main/java/com/example/casc/ingest/SourceIngestionStrategy.java` | 13 | Common |
 | 32 | `backend/src/main/java/com/example/casc/ingest/SourceInput.java` | 65 | Common |
 | 33 | `backend/src/main/java/com/example/casc/ingest/SqlDmlAnalyzer.java` | 20 | Common |
-| 34 | `backend/src/main/java/com/example/casc/ingest/SqlProcedures.java` | 391 | Common |
-| 35 | `backend/src/main/java/com/example/casc/ingest/SqlStrategy.java` | 935 | Common |
+| 34 | `backend/src/main/java/com/example/casc/ingest/SqlProcedures.java` | 403 | Common |
+| 35 | `backend/src/main/java/com/example/casc/ingest/SqlStrategy.java` | 937 | Common |
 | 36 | `backend/src/main/java/com/example/casc/ingest/SqlTokenizer.java` | 201 | Common |
 | 37 | `backend/src/main/java/com/example/casc/ingest/Tabular.java` | 170 | Common |
 | 38 | `backend/src/main/java/com/example/casc/ingest/TextStrategy.java` | 220 | Common |
@@ -78,7 +78,7 @@ A small generator script was considered and rejected: the files are not repetiti
 | 45 | `backend/src/main/java/com/example/casc/wizard/ManifestAssembler.java` | 199 | Common |
 | 46 | `backend/src/main/java/com/example/casc/wizard/NameSuggester.java` | 57 | Common |
 | 47 | `backend/src/main/java/com/example/casc/wizard/PiiHints.java` | 31 | Common |
-| 48 | `backend/src/main/java/com/example/casc/wizard/Procedures.java` | 53 | Common |
+| 48 | `backend/src/main/java/com/example/casc/wizard/Procedures.java` | 70 | Common |
 | 49 | `backend/src/main/java/com/example/casc/wizard/ProjectFile.java` | 373 | Common |
 | 50 | `backend/src/main/java/com/example/casc/wizard/Provenance.java` | 277 | Common |
 | 51 | `backend/src/main/java/com/example/casc/wizard/Reconciler.java` | 160 | Common |
@@ -150,7 +150,7 @@ A small generator script was considered and rejected: the files are not repetiti
 | 117 | `backend/src/test/java/com/example/casc/WizardWebTests.java` | 643 | Common |
 | 118 | `backend/src/test/java/com/example/casc/ingest/IngestTests.java` | 468 | Common |
 | 119 | `backend/src/test/java/com/example/casc/ingest/OpenApiTests.java` | 143 | Common |
-| 120 | `backend/src/test/java/com/example/casc/ingest/SqlProcedureTests.java` | 121 | Common |
+| 120 | `backend/src/test/java/com/example/casc/ingest/SqlProcedureTests.java` | 142 | Common |
 | 121 | `backend/src/test/java/com/example/casc/net/NetTests.java` | 242 | Common |
 | 122 | `backend/src/test/java/com/example/casc/wizard/WizardTests.java` | 361 | Common |
 | 123 | `backend/src/test/java/com/example/casc/wizard/BaselineTests.java` | 213 | Common |
@@ -179,11 +179,11 @@ Handwritten files are the ones above. Generated or output, not typed: `gradlew`,
 
 ## Typing method
 1. Type one file at a time, in the order above, in chunks of 30-60 lines (chunk markers are yours: stop at a closed block). Do not type line numbers. Do not compile until a file is complete.
-2. Checkpoints A, B and C are a clean compile (`javac -d out -encoding UTF-8 <files>` or `gradlew compileJava`) that prints nothing. D: run the tests; expect `200 passed` and 1 skipped without a UTF-8 locale (185 tests in all).
+2. Checkpoints A, B and C are a clean compile (`javac -d out -encoding UTF-8 <files>` or `gradlew compileJava`) that prints nothing. D: run the tests; expect `201 passed` and 1 skipped without a UTF-8 locale (185 tests in all).
 3. Common typing mistakes: a missing `}` closing a `switch` or class; `->` typed as `-` `>`; curly quotes instead of straight quotes;
    `{{` `}}` in HTML templates must stay exactly as written; a `.sh` file saved with CRLF endings; the Unicode escapes `\u2192` and `\u2013` in `TextStrategy` typed literally;
    HTML in `Wizard.java` and `WebServer.java` is built from many short strings, so check each quote and `+`; JSON request and sample files must be valid JSON (the tests parse them); records, pattern matching and text blocks need the JDK 21 compiler.
-4. Expected results: A, B and C print nothing; D prints one `PASS` line per test and `200 passed, 0 failed`. Then run the same tests with main and test in separate class loaders (`bash infrastructure/ci/build-without-gradle.sh` does both): `SplitLoaderRunner` must also report `125 passed`.
+4. Expected results: A, B and C print nothing; D prints one `PASS` line per test and `201 passed, 0 failed`. Then run the same tests with main and test in separate class loaders (`bash infrastructure/ci/build-without-gradle.sh` does both): `SplitLoaderRunner` must also report `125 passed`.
 5. `AccessAudit` (a test) lists any class, method or field of the main code that a test uses without it being `public`. If you see `IllegalAccessError` or "is not public in ...; cannot be accessed from outside package", a class or method that tests use is missing `public`: compare it with the repository version.
 
 ## Commands

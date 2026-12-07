@@ -312,8 +312,8 @@ final class Wizard {
             b.append(TracePage.baselineHtml(st.baselineReport));
             b.append(WebServer.bundleHtml(st.bundle, List.of(), st.options, false));
             if (!com.example.casc.ingest.ProcedureTables.find(st.bundle).isEmpty()) {
-                b.append("<h2>Add the missing table definitions</h2><form method=\"post\" action=\"/wizard/1/definitions\">").append(csrf(s))
-                        .append("<p class=\"muted\">Paste CREATE TABLE statements (or a CSV data dictionary) for the tables listed above, or load a file. "
+                b.append("<h2>Add the missing table and view definitions</h2><form method=\"post\" action=\"/wizard/1/definitions\">").append(csrf(s))
+                        .append("<p class=\"muted\">Paste CREATE TABLE or CREATE VIEW statements (or a CSV data dictionary) for the tables and views listed above, or load a file. "
                                 + "They are added as a source; tables that are still missing stay listed. Then the tables go through steps 3 and 4 like any other.</p>"
                                 + "<p><input type=\"file\" id=\"defFile\" accept=\".sql,.csv,.tsv,.txt,.md\"> <label>Name <input type=\"text\" name=\"defName\" id=\"defName\" value=\"\" size=\"24\" placeholder=\"table-definitions.sql\"></label></p>"
                                 + "<p><textarea id=\"defText\" name=\"defText\" rows=\"6\" spellcheck=\"false\" placeholder=\"CREATE TABLE trade.orders (id INT, qty INT);\"></textarea></p>"
@@ -419,7 +419,7 @@ final class Wizard {
         st.sources.add(SourceInput.of(label, text));
         svc.ingest(st);
         int after = com.example.casc.ingest.ProcedureTables.find(st.bundle).size();
-        flash(st, "Definitions added as " + label + ". " + (after == 0 ? "Every table used by the procedures is now defined." : after + " table(s) used by procedures are still not defined.")
+        flash(st, "Definitions added as " + label + ". " + (after == 0 ? "Every table and view used by the procedures is now defined." : after + " table(s) or view(s) used by procedures are still not defined.")
                 + (after >= before && before > 0 ? " Check that the names match (schema and table)." : ""), false);
         saved(x, st, "/wizard/1");
     }
@@ -899,7 +899,7 @@ final class Wizard {
                     if (com.example.casc.wizard.Procedures.name(p).equals(pname) && xs.stream().noneMatch(t -> t.name.equalsIgnoreCase(pname))) {
                         WizardState.Transform t = new WizardState.Transform();
                         t.name = pname;
-                        t.description = com.example.casc.wizard.Procedures.description(p);
+                        t.description = com.example.casc.wizard.Procedures.description(p, st.bundle);
                         xs.add(t);
                     }
                 }

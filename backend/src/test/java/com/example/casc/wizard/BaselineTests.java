@@ -77,7 +77,7 @@ public final class BaselineTests {
             java.nio.file.Path sql = dir.resolve("p.sql");
             java.nio.file.Files.writeString(sql, "CREATE PROCEDURE trade.load() BEGIN INSERT INTO trade.summary SELECT id FROM trade.orders; END;\n");
             String text = cli(0, "ingest", "--input-files", sql.toString());
-            contains(text, "Tables used by stored procedures but not defined in any source (2):");
+            contains(text, "Tables and views used by stored procedures but not defined in any source (2):");
             contains(text, "trade.summary  (used by trade.load)");
             contains(text, "Please provide their definitions");
             java.nio.file.Path defs = dir.resolve("t.sql");
