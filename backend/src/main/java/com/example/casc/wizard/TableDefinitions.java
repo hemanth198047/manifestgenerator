@@ -11,9 +11,12 @@ import java.util.List;
 public final class TableDefinitions {
     private TableDefinitions() {}
 
-    /** A statement, not a column list: a column may well be called created_at, altered or comment, so the keyword must be followed by what makes it a statement. */
+    /**
+     * A statement, not a column list. The keyword phrase may come after comments, USE, SET or GO lines (as in scripts copied from a database tool), so it is searched
+     * anywhere in the text. A column may well be called created_at, altered or comment, so the phrase must be complete (CREATE TABLE, CREATE VIEW, ALTER TABLE, COMMENT ON).
+     */
     private static final java.util.regex.Pattern STATEMENT = java.util.regex.Pattern.compile(
-            "^(CREATE\\s+(OR\\s+REPLACE\\s+|OR\\s+ALTER\\s+)?(GLOBAL\\s+|LOCAL\\s+|TEMP\\s+|TEMPORARY\\s+|UNLOGGED\\s+|EXTERNAL\\s+|MATERIALIZED\\s+|MULTISET\\s+|SET\\s+|VOLATILE\\s+)*(TABLE|VIEW)\\b"
+            "(?<![\\w$#@])(CREATE\\s+(OR\\s+REPLACE\\s+|OR\\s+ALTER\\s+)?(GLOBAL\\s+|LOCAL\\s+|TEMP\\s+|TEMPORARY\\s+|UNLOGGED\\s+|EXTERNAL\\s+|MATERIALIZED\\s+|MULTISET\\s+|SET\\s+|VOLATILE\\s+)*(TABLE|VIEW)\\b"
                     + "|ALTER\\s+TABLE\\b|COMMENT\\s+ON\\b)", java.util.regex.Pattern.CASE_INSENSITIVE);
 
     /** SQL for the table, or null when the text holds no column. */
@@ -22,7 +25,8 @@ public final class TableDefinitions {
         if (t.isEmpty()) {
             return null;
         }
-        if (STATEMENT.matcher(t).find()) {
+        String probe = t.replaceAll("(?s)/\\*.*?\\*/", " ").replaceAll("(?m)--.*$", " ");
+        if (STATEMENT.matcher(probe).find()) {
             return t.endsWith(";") ? t + "\n" : t + ";\n";
         }
         List<String> cols = new ArrayList<>();

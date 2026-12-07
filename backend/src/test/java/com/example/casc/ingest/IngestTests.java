@@ -233,6 +233,19 @@ public final class IngestTests {
             expect(b, "SQL_TABLE_OPTIONS_IGNORED");
         });
 
+        test("sql: a table scripted from SQL Server (bracket names, IDENTITY, PRIMARY KEY CLUSTERED, WITH options, ON PRIMARY, GO) is read with its key", () -> {
+            RawMetadataBundle b = run("s.sql", "/****** Object:  Table [dbo].[Orders] ******/\nSET ANSI_NULLS ON\nGO\n-- the orders\nCREATE TABLE [dbo].[Orders](\n [Id] [int] IDENTITY(1,1) NOT NULL,\n"
+                    + " [Name] [nvarchar](50) NULL,\n CONSTRAINT [PK_Orders] PRIMARY KEY CLUSTERED ([Id] ASC) WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF) ON [PRIMARY]\n"
+                    + ") ON [PRIMARY]\nGO\nALTER TABLE [dbo].[Orders] ADD CONSTRAINT [DF_O] DEFAULT (0) FOR [Id]\nGO\n");
+            eq(1, b.tables().size());
+            eq("Orders", b.tables().get(0).name());
+            eq(2, b.tables().get(0).columns().size());
+            yes(b.tables().get(0).columns().get(0).primaryKey(), "Id is the primary key");
+            yes(b.findings().stream().noneMatch(f -> f.code().equals("SQL_PARSE_FAILED")), "no parse failure");
+            RawMetadataBundle n = run("s.sql", "CREATE TABLE dbo.O (Id int NOT NULL, Code varchar(5), CONSTRAINT PK PRIMARY KEY NONCLUSTERED (Id), CONSTRAINT UQ UNIQUE NONCLUSTERED (Code));");
+            eq(1, n.tables().size());
+        });
+
         test("sql: table-level PRIMARY KEY, ALTER ADD forms, COMMENT ON", () -> {
             RawMetadataBundle b = sql("CREATE TABLE s.t (a INT, b INT, CONSTRAINT pk PRIMARY KEY (a, b));\n"
                     + "ALTER TABLE s.t ADD (c INT NULL, d INT);\n"

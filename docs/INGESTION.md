@@ -33,7 +33,7 @@ Not detected: interface definitions, free-prose field definitions, tables withou
 
 ## SQL subset (never executed)
 Supported: `CREATE [OR REPLACE] [GLOBAL|LOCAL] [TEMPORARY|VOLATILE|SET|MULTISET|TRANSIENT|...] TABLE`, column name, type, `NOT NULL`, `NULL`,
-`PRIMARY KEY`, inline `COMMENT 'text'` (Snowflake style), table-level and `ALTER TABLE ... ADD CONSTRAINT ... PRIMARY KEY`,
+`PRIMARY KEY`, inline `COMMENT 'text'` (Snowflake style), table-level (also SQL Server `PRIMARY KEY CLUSTERED|NONCLUSTERED (...)`) and `ALTER TABLE ... ADD CONSTRAINT ... PRIMARY KEY`,
 `ALTER TABLE ... ADD [COLUMN] ...` (single, comma separated or parenthesised), `COMMENT ON TABLE|VIEW|COLUMN ... IS '...'`,
 `CREATE [OR REPLACE] VIEW name [(columns)] AS SELECT ...` (column names when explicit or when the select list is plain columns).
 View lineage hints are produced only for a single-table SELECT of plain columns; they are shown for review and are never written to a manifest.

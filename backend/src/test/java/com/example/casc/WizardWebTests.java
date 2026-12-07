@@ -144,7 +144,7 @@ final class WizardWebTests {
                 contains(b.postRaw("/wizard/1/definitions", form(csrf, "defText", "")).body(), "Give the definition of at least one table");
                 // one table at a time, as a plain list of columns
                 String after = b.post("/wizard/1/definitions", csrf, "defTable.0", "trade.orders", "def.0", "id INT\nqty DECIMAL(10,2)\n").body();
-                contains(after, "Definitions added: trade.orders.sql");
+                contains(after, "Definitions read: trade.orders.sql");
                 contains(after, "1 table(s) or view(s) used by procedures are still not defined: trade.summary");
                 contains(after, "Tables and views used by procedures but not defined (1)");
                 contains(b.get("/wizard/3").body(), "trade.orders");
@@ -170,14 +170,17 @@ final class WizardWebTests {
                 contains(p3, "1 view(s) were found");
                 contains(p3, "<code>dbo.orders</code>");
                 yes(!p3.contains("Add sources in"), "not just a request for sources");
-                b.post("/wizard/1/definitions", csrf, "defTable.0", "dbo.orders", "def.0", "id INT");
+                String scripted = "/****** Object:  Table [dbo].[Orders] ******/\nSET ANSI_NULLS ON\nGO\n-- the orders\nCREATE TABLE [dbo].[Orders](\n [Id] [int] IDENTITY(1,1) NOT NULL,\n [Qty] [int] NULL,\n CONSTRAINT [PK_Orders] PRIMARY KEY CLUSTERED ([Id] ASC)\n) ON [PRIMARY]\nGO";
+                String ok = b.post("/wizard/1/definitions", csrf, "defTable.0", "dbo.orders", "def.0", scripted).body();
+                yes(!ok.contains("could be read from"), "a scripted definition is read");
+                contains(ok, "Every table and view used by the procedures is now defined");
                 String after = b.get("/wizard/3").body();
-                contains(after, "dbo.orders");
+                contains(after, "dbo.Orders");
                 contains(after, "Views (not included in this release)");
                 contains(after, "dbo.v_open");
                 contains(after, "dbo.orders (table)");
                 String bad = b.post("/wizard/1/definitions", csrf, "defText", "CREATE TABLE ((( broken", "defName", "bad.sql").body();
-                contains(bad, "No table or view was found in bad.sql");
+                contains(bad, "No table or view could be read from bad.sql");
                 String none = new Browser("http://127.0.0.1:" + server.port()).get("/wizard/3").body();
                 contains(none, "No sources have been read yet");
             }

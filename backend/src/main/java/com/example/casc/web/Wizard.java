@@ -461,15 +461,19 @@ final class Wizard {
         for (String n : names) {
             if (st.bundle.tables().stream().noneMatch(t -> t.source().equals(n))) {
                 String detail = st.bundle.sources().stream().filter(i -> i.name().equals(n)).map(i -> i.status() + ", " + i.detail()).findFirst().orElse("not read");
-                empty.add(n + " (" + detail + ")");
+                String why = st.bundle.findings().stream().filter(fi -> fi.path().startsWith(n + ":") || fi.path().equals(n))
+                        .filter(fi -> fi.severity() != com.example.casc.validation.Severity.INFO).map(fi -> fi.code() + ": " + fi.message()).findFirst().orElse("");
+                empty.add(n + " (" + detail + (why.isEmpty() ? "" : "; " + why) + ")");
             }
         }
         boolean problem = !empty.isEmpty();
-        flash(st, (problem ? "No table or view was found in " + String.join("; ", empty) + ". Check the statements or give the columns as name and type, one per line. " : "")
-                + "Definitions added: " + String.join(", ", names) + ". "
+        List<String> good = new ArrayList<>(names);
+        good.removeIf(n -> st.bundle.tables().stream().noneMatch(t -> t.source().equals(n)));
+        flash(st, (good.isEmpty() ? "" : "Definitions read: " + String.join(", ", good) + ". ")
+                + (problem ? "No table or view could be read from " + String.join("; ", empty) + ". Check the statements, or give the columns as name and type, one per line. " : "")
                 + (after == 0 ? "Every table and view used by the procedures is now defined."
                         : after + " table(s) or view(s) used by procedures are still not defined: " + now.stream().map(com.example.casc.ingest.ProcedureTables.Missing::table).collect(java.util.stream.Collectors.joining(", ")) + ".")
-                + (after >= before ? " Check that the names match (schema and table)." : "")
+                + (!problem && after >= before ? " Check that the names match (schema and table)." : "")
                 + (unreadable.isEmpty() ? "" : " No columns were found for " + String.join(", ", unreadable) + "."), problem);
         saved(x, st, "/wizard/1");
     }

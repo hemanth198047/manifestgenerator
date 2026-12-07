@@ -571,7 +571,11 @@ public final class SqlStrategy implements SourceIngestionStrategy {
                 k = k.subList(2, k.size());
             }
             if (k.size() > 1 && up(k.get(0)).equals("PRIMARY") && k.get(1).isWord("KEY")) {
-                Cur kc = new Cur(new ArrayList<>(k.subList(2, k.size())));
+                int from = 2;
+                while (from < k.size() && k.get(from).type() == Type.WORD && Set.of("CLUSTERED", "NONCLUSTERED", "HASH").contains(up(k.get(from)))) {
+                    from++;      // SQL Server: PRIMARY KEY CLUSTERED (...)
+                }
+                Cur kc = new Cur(new ArrayList<>(k.subList(from, k.size())));
                 for (List<Token> part : split(kc.group())) {
                     Col col = part.isEmpty() ? null : t.cols.get(part.get(0).text().toLowerCase(Locale.ROOT));
                     if (col == null) {

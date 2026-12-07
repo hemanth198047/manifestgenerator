@@ -81,6 +81,9 @@ public final class BaselineTests {
                     TableDefinitions.toSql("trade.o", "created_at TIMESTAMP\nalter_flag CHAR(1)\ncomment TEXT\nwith_tax INT"));
             eq("create or replace view v as select 1;\n", TableDefinitions.toSql("v", "create or replace view v as select 1"));
             eq("COMMENT ON TABLE t IS 'x';\n", TableDefinitions.toSql("t", "COMMENT ON TABLE t IS 'x';"));
+            String scripted = "/****** Object:  Table [dbo].[Orders] ******/\nSET ANSI_NULLS ON\nGO\n-- the orders\nCREATE TABLE [dbo].[Orders](\n [Id] [int] IDENTITY(1,1) NOT NULL,\n [Qty] [int] NULL,\n CONSTRAINT [PK_Orders] PRIMARY KEY CLUSTERED ([Id] ASC)\n) ON [PRIMARY]\nGO";
+            eq(scripted + ";\n", TableDefinitions.toSql("dbo.Orders", scripted));
+            eq("CREATE TABLE t (\n  id INT\n);\n", TableDefinitions.toSql("t", "-- create table of orders\nid INT"));
             eq(null, TableDefinitions.toSql("trade.o", "  \n -- nothing\n"));
             eq(null, TableDefinitions.toSql("trade.o", null));
         });
