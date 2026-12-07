@@ -241,7 +241,7 @@ public final class Cli {
         p.println("  compare --input FILE_OR_DIR --input FILE_OR_DIR [...] --output REPORT.html   compare JSON files and write an HTML report");
         p.println("         [--json-output FILE] [--path SECTION] [--key FIELD,...] [--title TEXT] [--max-rows N] [--lenient] [--fail-on-diff] [--overwrite]");
         p.println("Servers, agents and information");
-        p.println("  web [--bind ADDR] [--port N] [--max-body-bytes N]   start the web UI (default 127.0.0.1:8080)");
+        p.println("  web [--bind ADDR] [--port N] [--max-body-bytes N]   start the web UI (default 127.0.0.1:8080, or the next free port when 8080 is in use)");
         p.println("  mcp [--root DIR] [--read-only] [--audit-log FILE]   MCP server on standard input/output for GitHub Copilot (VS Code, IntelliJ, CLI): the agent's tools");
         p.println("  tools                                                 list the agent tool contracts as JSON");
         p.println("  tool NAME --request FILE|-  [--fail-on-errors]       run ingest_sources, validate_manifest_payload or generate_casc_manifest;");
@@ -1271,10 +1271,16 @@ public final class Cli {
 
     private static int web(Opts o, PrintStream out, PrintStream err) throws UsageException {
         String bind = o.get("--bind", envOr("CASC_BIND", "127.0.0.1"));
+        boolean portGiven = o.get("--port", null) != null || !envOr("CASC_PORT", "").isBlank();
         int port = number(o.get("--port", envOr("CASC_PORT", "8080")), "port", 0, 65535);
         int max = number(o.get("--max-body-bytes", String.valueOf(5 * 1024 * 1024)), "max-body-bytes", 1024, 100_000_000);
         try {
-            WebServer server = new WebServer(new WebServer.Config(bind, port, max, urlPolicy(o), o.flags().contains("--allow-clipboard")));
+            WebServer.Config config = new WebServer.Config(bind, port, max, urlPolicy(o), o.flags().contains("--allow-clipboard"));
+            // A port that was asked for is used as asked (or the command fails); the default 8080 moves on to the next free port.
+            WebServer server = portGiven ? new WebServer(config) : WebServer.bindFrom(config, 100);
+            if (!portGiven && server.port() != port) {
+                out.println("Port " + port + " is in use; using " + server.port() + " instead (choose one with --port N).");
+            }
             server.start();
             Runtime.getRuntime().addShutdownHook(new Thread(server::close));
             out.println("Listening on http://" + bind + ":" + server.port() + "/  (Ctrl+C to stop)");
@@ -1285,7 +1291,8 @@ public final class Cli {
             Thread.currentThread().join();
             return OK;
         } catch (BindException e) {
-            err.println("Error: cannot bind " + bind + ":" + port + " (" + e.getMessage() + "). Choose another --port.");
+            err.println("Error: cannot bind " + bind + ":" + port + " (" + e.getMessage() + "). Choose another --port"
+                    + (portGiven ? "." : "; no free port was found in the next 100."));
             return IO;
         } catch (IOException e) {
             err.println("Error: " + e.getMessage());

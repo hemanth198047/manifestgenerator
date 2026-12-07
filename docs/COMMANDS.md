@@ -194,7 +194,7 @@ Fourteen tools: `list_files`, `read_file`, `capabilities`, `explain_finding`, `v
 `casc-generator web [--bind ADDR] [--port N] [--max-body-bytes N] [--allow-clipboard] [--url-allow HOST ...] [--url-allow-http] [--url-timeout S] [--url-max-bytes N]`
 
 Starts the web UI at `http://127.0.0.1:8080/` (defaults from `CASC_BIND` and `CASC_PORT`): the six-step wizard at `/wizard` and a page for every other command. There is no authentication: keep it on the loopback address.
-`--allow-clipboard` adds a copy button to the export step. Launchers: `infrastructure/launchers/run-web.sh` and `run-web.bat`. Stop with Ctrl+C. Port in use: exit 3.
+`--allow-clipboard` adds a copy button to the export step. Launchers: `infrastructure/launchers/run-web.sh` and `run-web.bat`. Stop with Ctrl+C. Port: without `--port` or `CASC_PORT` the server starts on 8080 and, when that port is in use, on the next free port (up to 100 ports are tried) and prints which one it took. A port you ask for with `--port N` or `CASC_PORT` is used as asked; if it is in use the command ends with exit 3.
 
 ### Every command has a web page
 The pages below run the real command in-process on a private temporary folder (see D-075), so a result in the browser is the same as on the command line. Pasted text replaces `--input` files; downloads replace `--output` files.

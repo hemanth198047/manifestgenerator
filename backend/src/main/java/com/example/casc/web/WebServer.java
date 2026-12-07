@@ -132,6 +132,23 @@ public final class WebServer implements AutoCloseable {
         server.start();
     }
 
+    /**
+     * Binds to the configured port or, when it is taken, to the next free one (up to {@code attempts} ports in a row).
+     * A port number of 0 asks the system for any free port and is not scanned. The last bind error is thrown when none is free.
+     */
+    public static WebServer bindFrom(Config config, int attempts) throws IOException {
+        java.net.BindException last = null;
+        int tries = config.port() == 0 ? 1 : Math.max(1, Math.min(attempts, 65536 - config.port()));
+        for (int i = 0; i < tries; i++) {
+            try {
+                return new WebServer(new Config(config.bind(), config.port() + i, config.maxBodyBytes(), config.urlPolicy(), config.allowClipboard()));
+            } catch (java.net.BindException e) {
+                last = e;
+            }
+        }
+        throw last;
+    }
+
     public int port() {
         return server.getAddress().getPort();
     }

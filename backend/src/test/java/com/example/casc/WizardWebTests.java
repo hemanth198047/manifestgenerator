@@ -109,6 +109,27 @@ final class WizardWebTests {
     }
 
     static void register() {
+        test("web: when the first port is taken the server takes the next free one; a port of 0 is not scanned", () -> {
+            try (java.net.ServerSocket busy = new java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))) {
+                int taken = busy.getLocalPort();
+                try (WebServer s = WebServer.bindFrom(new WebServer.Config("127.0.0.1", taken, 5_000_000), 50)) {
+                    s.start();
+                    yes(s.port() > taken && s.port() <= taken + 50, "moved on from " + taken + " to " + s.port());
+                    eq(200, new Browser("http://127.0.0.1:" + s.port()).get("/health").statusCode());
+                }
+                try (WebServer any = WebServer.bindFrom(new WebServer.Config("127.0.0.1", 0, 5_000_000), 50)) {
+                    yes(any.port() > 0, "the system chose a port");
+                }
+                boolean refused = false;
+                try (WebServer none = WebServer.bindFrom(new WebServer.Config("127.0.0.1", taken, 5_000_000), 1)) {
+                    none.start();
+                } catch (java.net.BindException e) {
+                    refused = true;
+                }
+                yes(refused, "with one attempt a taken port is an error");
+            }
+        });
+
         test("wizard: stored procedures are offered in step 4, become transformations only when ticked, and an old manifest is carried from step 1", () -> {
             try (WebServer server = server()) {
                 Browser b = new Browser("http://127.0.0.1:" + server.port());
