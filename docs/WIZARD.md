@@ -2,6 +2,9 @@
 
 Open `/wizard`. The first five steps feed one manifest (step 6 makes the optional dataset manifests); nothing is written to disk by the server.
 
+## Saving while you move
+Every page with a form has "Save and continue" buttons, and with JavaScript on, clicking a step in the bar at the top (or the trace link) saves the form on the current page first and then opens the page you clicked. If the save reports an error you stay on the page. Without JavaScript the step links only navigate; use the Save buttons. Step 4 has "Fill defaults for every column ..." at the top: it saves the page, fills only empty entries and lists, under every table, how many descriptions, elements and sensitive-data decisions are filled in.
+
 ## Session, state and project files
 - State is kept **in memory per browser session**. The session cookie holds only a random 256-bit id (`HttpOnly`, `SameSite=Strict`, 2 hours idle).
   Sessions are isolated from each other. At most 200 sessions exist; the longest idle one is evicted first. A restart of the server clears everything.

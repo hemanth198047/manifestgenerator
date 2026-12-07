@@ -109,6 +109,53 @@ final class WizardWebTests {
     }
 
     static void register() {
+        test("wizard: Save and continue saves first and then moves on; an invalid target is ignored; errors keep you on the page", () -> {
+            try (WebServer server = server()) {
+                Browser b = new Browser("http://127.0.0.1:" + server.port());
+                String csrf = b.csrf("/wizard/1");
+                sources(b, csrf);
+                String s2 = b.get("/wizard/2").body();
+                contains(s2, "name=\"next\" value=\"/wizard/3\"");
+                contains(s2, "data-save=\"1\"");
+                HttpResponse<String> r = b.post("/wizard/2", csrf, "eonId", "EON-1", "systemName", "Sys", "dbName", "DB1", "dbType", "Oracle",
+                        "defaultSchema", "trade", "svcRows", "1", "svcName0", "SvcA", "svcPrem0", "true", "next", "/wizard/3");
+                contains(r.body(), "Step 3");
+                contains(r.body(), "System configuration saved");
+                contains(b.get("/wizard/2").body(), "SvcA");
+                HttpResponse<String> bad = b.post("/wizard/2", csrf, "eonId", "EON-1", "svcRows", "1", "svcName0", "SvcA", "next", "https://evil.example/");
+                contains(bad.body(), "Step 2");
+                HttpResponse<String> bad2 = b.post("/wizard/2", csrf, "eonId", "EON-1", "svcRows", "1", "svcName0", "SvcA", "next", "/wizard/99");
+                contains(bad2.body(), "Step 2");
+                String js = b.get("/static/js/app.js").body();
+                contains(js, "form[data-save]");
+                contains(js, ".wizard-steps a");
+            }
+        });
+
+        test("wizard: step 4 has the fill-defaults button at the top, saves first, and shows the result under every table", () -> {
+            try (WebServer server = server()) {
+                Browser b = new Browser("http://127.0.0.1:" + server.port());
+                String csrf = b.csrf("/wizard/1");
+                sources(b, csrf);
+                String page = b.get("/wizard/4").body();
+                int button = page.indexOf("Fill defaults for every column of every included");
+                yes(button > 0, "button present");
+                yes(button < page.indexOf("Logical data elements"), "button comes before the definitions");
+                yes(page.indexOf("Filled in: descriptions") > 0 && page.indexOf("Filled in: descriptions") < page.indexOf("Logical data elements"),
+                        "the tables with their progress come before the definitions");
+                contains(page, "descriptions 0 of");
+                HttpResponse<String> r = b.post("/wizard/4", csrf, "bulk", "defaults", "ne", "1", "en0", "My Element", "ed0", "kept");
+                contains(r.body(), "Governance definitions saved. Defaults were filled in for");
+                contains(r.body(), "My Element");
+                yes(!r.body().contains("sensitive-data decisions 0 of 3"), "sensitive-data decisions were filled in");
+                yes(r.body().indexOf("sensitive-data decisions") < r.body().indexOf("Logical data elements"), "progress is above the definitions");
+                String asset = r.body().replaceAll("(?s).*href=\"(/wizard/4/asset\\?k=[^\"]+)\".*", "$1").replace("&amp;", "&");
+                String ap = b.get(asset).body();
+                yes(ap.indexOf("Fill defaults for every") < ap.indexOf("<table"), "the per-table button is above the table too");
+                contains(ap, "Save and back to step 4");
+            }
+        });
+
         test("wizard: the trace page draws the flow, marks every value by origin and is linked from step 5", () -> {
             try (WebServer server = server()) {
                 Browser b = new Browser("http://127.0.0.1:" + server.port());

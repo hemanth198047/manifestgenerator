@@ -123,4 +123,27 @@ document.addEventListener('DOMContentLoaded', function () {
       i.addEventListener('change', function () { if (!i.checked) { all.checked = false; } });
     });
   });
+
+  // Moving to another wizard page saves the form on this page first (the server then continues to the page asked for).
+  // Without JavaScript the links simply navigate and the Save buttons still work.
+  var saveForm = document.querySelector('form[data-save]');
+  if (saveForm) {
+    Array.prototype.forEach.call(document.querySelectorAll('.wizard-steps a, .wizard-tools a[href^="/wizard/"], a[data-next]'), function (link) {
+      var target = link.getAttribute('href');
+      if (!/^\/wizard\/([1-6]|trace)$/.test(target)) { return; }
+      link.addEventListener('click', function (ev) {
+        if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0) { return; }
+        ev.preventDefault();
+        var hidden = saveForm.querySelector('input[name=next]');
+        if (!hidden) {
+          hidden = document.createElement('input');
+          hidden.type = 'hidden';
+          hidden.name = 'next';
+          saveForm.appendChild(hidden);
+        }
+        hidden.value = target;
+        saveForm.submit();
+      });
+    });
+  }
 });

@@ -171,6 +171,15 @@ final class Wizard {
         return created;
     }
 
+    /** The page requested with "Save and continue" for the request being handled (exchange attributes are shared by all requests, so not used). */
+    private static final ThreadLocal<String> NEXT = new ThreadLocal<>();
+
+    /** After a successful save: go to the page the user asked for with "Continue" or a step link, else stay on the saved page. */
+    private void saved(HttpExchange x, WizardState st, String stay) throws IOException {
+        String next = NEXT.get();
+        redirect(x, next != null && !st.flash.startsWith("!") ? next : stay);
+    }
+
     private void redirect(HttpExchange x, String location) throws IOException {
         x.getResponseHeaders().set("Location", location);
         web.send(x, 303, "text/plain; charset=UTF-8", new byte[0]);
@@ -217,8 +226,14 @@ final class Wizard {
             web.text(x, 405, "Method not allowed.");
             return;
         }
-        synchronized (s.state) {
-            dispatch(x, path, method, form, s);
+        String next = form == null ? "" : first(form, "next");
+        NEXT.set(next.matches("/wizard/[1-6]|/wizard/trace") ? next : null);
+        try {
+            synchronized (s.state) {
+                dispatch(x, path, method, form, s);
+            }
+        } finally {
+            NEXT.remove();
         }
     }
 
@@ -262,7 +277,7 @@ final class Wizard {
         StringBuilder b = new StringBuilder("<h1>Step 1: Sources</h1>");
         b.append("<p>Add SQL, CSV, TSV, TXT, Markdown or OpenAPI JSON sources (pasted, loaded from files, or fetched from allowlisted URLs). "
                 + "Saving re-reads every source; decisions for tables that no longer exist are dropped and counted.</p>");
-        b.append("<form method=\"post\" action=\"/wizard/1\">").append(csrf(s)).append("<div id=\"sources\">");
+        b.append("<form method=\"post\" action=\"/wizard/1\" data-save=\"1\">").append(csrf(s)).append("<div id=\"sources\">");
         if (st.sources.isEmpty()) {
             b.append(WebServer.sourceBlock("", ""));
         }
@@ -283,7 +298,7 @@ final class Wizard {
             b.append("<label>Dictionary header for ").append(field).append(" <input type=\"text\" name=\"map.").append(field)
                     .append("\" value=\"").append(h(st.options.getOrDefault("map." + field, ""))).append("\" size=\"14\"></label> ");
         }
-        b.append("</fieldset><p><button type=\"submit\">Save and inspect</button></p></form>");
+        b.append("</fieldset><p><button type=\"submit\">Save and inspect</button> <button type=\"submit\" name=\"next\" value=\"/wizard/2\">Save and continue to step 2</button></p></form>");
         if (st.bundle != null) {
             b.append(WebServer.bundleHtml(st.bundle, List.of(), st.options, false));
             b.append("<p><a class=\"button\" href=\"/wizard/2\">Continue to step 2</a></p>");
@@ -332,7 +347,7 @@ final class Wizard {
         st.options.putAll(opts);
         int dropped = svc.ingest(st);
         flash(st, "Sources saved and inspected." + (dropped > 0 ? " " + dropped + " decision(s) were dropped because their source changed." : ""), false);
-        redirect(x, "/wizard/1");
+        saved(x, st, "/wizard/1");
     }
 
     // ------------------------------------------------------------------ step 2: system
@@ -343,7 +358,7 @@ final class Wizard {
         StringBuilder b = new StringBuilder("<h1>Step 2: System configuration</h1>");
         b.append("<p>The EON ID and system name are kept with the project only. They are <strong>not</strong> written into the manifest "
                 + "until their official placement is confirmed.</p>");
-        b.append("<form method=\"post\" action=\"/wizard/2\">").append(csrf(s));
+        b.append("<form method=\"post\" action=\"/wizard/2\" data-save=\"1\">").append(csrf(s));
         b.append("<table><tbody>");
         b.append("<tr><th>System EON ID</th><td>").append(txt("eonId", c.eonId, 30)).append("</td></tr>");
         b.append("<tr><th>System name</th><td>").append(txt("systemName", c.name, 40)).append("</td></tr>");
@@ -362,7 +377,7 @@ final class Wizard {
         }
         b.append("</tbody></table><input type=\"hidden\" name=\"svcRows\" value=\"").append(rows)
                 .append("\"><p class=\"muted\">Leave a name blank to remove a service. An empty 'deployed on premises' is reported by validation; it is never treated as false.</p>");
-        b.append("<p><button type=\"submit\">Save</button> <a class=\"button\" href=\"/wizard/3\">Continue to step 3</a></p></form>");
+        b.append("<p><button type=\"submit\">Save</button> <button type=\"submit\" name=\"next\" value=\"/wizard/3\">Save and continue to step 3</button></p></form>");
         render(x, 200, s, 2, b.toString());
     }
 
@@ -400,7 +415,7 @@ final class Wizard {
         st.services.clear();
         st.services.addAll(list);
         flash(st, "System configuration saved.", false);
-        redirect(x, "/wizard/2");
+        saved(x, st, "/wizard/2");
     }
 
     private static int intOf(String s, int min, int max) {
@@ -448,7 +463,7 @@ final class Wizard {
                 counts.merge(AssetKeys.qualified(r.table()), 1, Integer::sum);
             }
         }
-        b.append("<form method=\"post\" action=\"/wizard/3\">").append(csrf(s)).append("<h2>Tables</h2><table><thead><tr><th>Include</th><th>Table</th>"
+        b.append("<form method=\"post\" action=\"/wizard/3\" data-save=\"1\">").append(csrf(s)).append("<h2>Tables</h2><table><thead><tr><th>Include</th><th>Table</th>"
                 + "<th>Source</th><th>Columns</th><th>Table type</th></tr></thead><tbody>");
         int idx = 0;
         List<String> dup = new ArrayList<>();
@@ -510,7 +525,7 @@ final class Wizard {
         }
         b.append("<input type=\"hidden\" name=\"rows\" value=\"").append(rows.size()).append("\"><p class=\"muted\">Defined services: ")
                 .append(h(st.serviceNames().isEmpty() ? "none (add them in step 2)" : join(st.serviceNames())))
-                .append("</p><p><button type=\"submit\">Save</button> <a class=\"button\" href=\"/wizard/4\">Continue to step 4</a></p></form>");
+                .append("</p><p><button type=\"submit\">Save</button> <button type=\"submit\" name=\"next\" value=\"/wizard/4\">Save and continue to step 4</button></p></form>");
         render(x, 200, s, 3, b.toString());
     }
 
@@ -538,7 +553,7 @@ final class Wizard {
             }
         }
         flash(s.state, "Classification saved.", false);
-        redirect(x, "/wizard/3");
+        saved(x, s.state, "/wizard/3");
     }
 
     // ------------------------------------------------------------------ step 4: governance
@@ -548,7 +563,11 @@ final class Wizard {
         StringBuilder b = new StringBuilder("<h1>Step 4: Governance</h1>");
         b.append("<p>Define logical elements, data entities and transformations, then open each table or interface to map fields, edit descriptions "
                 + "and make sensitivity decisions. Suggestions are never applied for you.</p>");
-        b.append("<form method=\"post\" action=\"/wizard/4\">").append(csrf(s));
+        b.append("<form method=\"post\" action=\"/wizard/4\" data-save=\"1\">").append(csrf(s));
+        b.append("<p class=\"notice\"><strong>Do not want to enter details?</strong> <button type=\"submit\" name=\"bulk\" value=\"defaults\">Fill defaults for every column of every included table and interface</button> "
+                + "<span class=\"muted\">Saves this page first. Only empty entries are filled (source description, matching element, sensitive data = No unless the name resembles sensitive data). "
+                + "You can still edit each column, or apply defaults one by one on its page. The result is listed under each table below.</span></p>");
+        int listAt = b.length();
 
         b.append("<h2>Logical data elements</h2><table><thead><tr><th>Name</th><th>Description</th><th>DGC concept</th><th>DGC domain</th>"
                 + "<th>Logical services</th><th>System key</th><th>Delete</th></tr></thead><tbody>");
@@ -611,13 +630,10 @@ final class Wizard {
                     .append(txt("xk" + i, t.systemKey, 12)).append("</td><td>").append(i < st.transformations.size() ? box("xx" + i, "on", false) : "").append("</td></tr>");
         }
         b.append("</tbody></table><input type=\"hidden\" name=\"nx\" value=\"").append(nx).append("\">");
-        b.append("<p class=\"muted\">Lists are comma separated names. References are checked by validation in step 5.</p><p><button type=\"submit\">Save</button></p></form>");
+        b.append("<p class=\"muted\">Lists are comma separated names. References are checked by validation in step 5.</p><p><button type=\"submit\">Save</button> <button type=\"submit\" name=\"next\" value=\"/wizard/5\">Save and continue to step 5</button></p></form>");
 
+        int listFrom = b.length();
         b.append("<h2>Map fields, descriptions and sensitivity</h2>");
-        b.append("<form method=\"post\" action=\"/wizard/4/defaults\">").append(csrf(s))
-                .append("<p>Do not want to enter details? <button type=\"submit\">Fill defaults for every column of every included table and interface</button> "
-                        + "<span class=\"muted\">Only empty entries are filled (source description, matching element, sensitive data = No unless the name resembles sensitive data). "
-                        + "You can still edit each column, or apply defaults one by one on its page.</span></p></form>");
         List<AssetRow> rows = assetRows(st);
         boolean any = false;
         b.append("<ul>");
@@ -628,14 +644,32 @@ final class Wizard {
             }
             any = true;
             String name = r.table() != null ? (r.table().schema() == null ? "" : r.table().schema() + ".") + r.table().name() : r.iface().name();
-            long governed = (r.table() != null ? st.columns : st.fields).entrySet().stream().filter(e -> e.getKey().startsWith(r.key() + "#")).count();
+            List<String[]> items = governedItems(st, r);
+            Map<String, Gov> govs = r.table() != null ? st.columns : st.fields;
+            int withDesc = 0;
+            int withElement = 0;
+            int withAttestation = 0;
+            for (String[] it : items) {
+                Gov g = govs.get(AssetKeys.column(r.key(), it[0]));
+                if (g != null) {
+                    withDesc += g.description.isBlank() ? 0 : 1;
+                    withElement += g.element.isBlank() ? 0 : 1;
+                    withAttestation += g.attestation == null ? 0 : 1;
+                }
+            }
             b.append("<li><a href=\"/wizard/4/asset?k=").append(URLEncoder.encode(r.key(), StandardCharsets.UTF_8)).append("\">").append(h(name))
-                    .append("</a> <span class=\"muted\">(").append(r.table() != null ? "table" : "interface").append(", ").append(governed).append(" with entries)</span></li>");
+                    .append("</a> <span class=\"muted\">(").append(r.table() != null ? "table" : "interface").append(", ").append(items.size())
+                    .append(r.table() != null ? " columns" : " paths").append(")</span><br><span class=\"muted\">Filled in: descriptions ").append(withDesc).append(" of ")
+                    .append(items.size()).append(" &middot; logical elements ").append(withElement).append(" of ").append(items.size())
+                    .append(" &middot; sensitive-data decisions ").append(withAttestation).append(" of ").append(items.size()).append("</span></li>");
         }
         b.append("</ul>");
         if (!any) {
             b.append("<p class=\"muted\">No included tables or interfaces with a direction. Finish <a href=\"/wizard/3\">step 3</a> first.</p>");
         }
+        String listHtml = b.substring(listFrom);
+        b.setLength(listFrom);
+        b.insert(listAt, listHtml);
         if (st.bundle != null && (!st.bundle.lineage().isEmpty() || st.bundle.notes().stream().anyMatch(n -> n.kind().equals("LINEAGE_TEXT")))) {
             b.append("<h2>Lineage review</h2><p class=\"muted\">These were found in the sources. They are not written to the manifest because the official "
                     + "sourcedFromColumns shape is unconfirmed. If you know the right structure, enter it as JSON on a column's page.</p><ul>");
@@ -763,8 +797,12 @@ final class Wizard {
         st.entities.addAll(ents);
         st.transformations.clear();
         st.transformations.addAll(xs);
-        flash(st, "Governance definitions saved.", false);
-        redirect(x, "/wizard/4");
+        if (first(f, "bulk").equals("defaults")) {
+            flash(st, "Governance definitions saved. " + fillAll(st), false);
+        } else {
+            flash(st, "Governance definitions saved.", false);
+        }
+        saved(x, st, "/wizard/4");
     }
 
     // ------------------------------------------------------------------ step 4: one table or interface
@@ -815,9 +853,10 @@ final class Wizard {
                 + "A sensitive-data attestation of Yes needs at least one PII element and one data subject category.</p>");
         List<String> elementNames = new ArrayList<>(List.of(""));
         elementNames.addAll(st.elementNames());
-        b.append("<form method=\"post\" action=\"/wizard/4/asset\">").append(csrf(s)).append("<input type=\"hidden\" name=\"k\" value=\"").append(h(key))
+        b.append("<form method=\"post\" action=\"/wizard/4/asset\" data-save=\"1\">").append(csrf(s)).append("<input type=\"hidden\" name=\"k\" value=\"").append(h(key))
                 .append("\"><input type=\"hidden\" name=\"p\" value=\"").append(page).append("\"><input type=\"hidden\" name=\"from\" value=\"").append(from)
-                .append("\"><table><thead><tr><th>").append(isTable ? "Column" : "Payload path").append("</th><th>Source description</th><th>Description to use</th>"
+                .append("\"><p class=\"notice\"><button type=\"submit\" name=\"bulk\" value=\"all\">Fill defaults for every " + (isTable ? "column" : "path") + " of this " + (isTable ? "table" : "interface")
+                + "</button> <span class=\"muted\">Only empty entries are filled. What you typed on this page is saved first.</span></p><table><thead><tr><th>").append(isTable ? "Column" : "Payload path").append("</th><th>Source description</th><th>Description to use</th>"
                         + "<th>Logical element</th><th>Sensitive data</th><th>PII elements (comma separated)</th><th>Data subject categories</th>")
                 .append(isTable ? "<th>Lineage JSON (unverified)</th>" : "").append("<th>Use defaults<br>").append(selectAll("dfAll", "df", "All on this page")).append("</th></tr></thead><tbody>");
         for (int i = from; i < to; i++) {
@@ -855,7 +894,7 @@ final class Wizard {
             }
             b.append("</p>");
         }
-        b.append("<p><button type=\"submit\">Save this page</button> "
+        b.append("<p><button type=\"submit\">Save this page</button> <button type=\"submit\" name=\"next\" value=\"/wizard/4\">Save and back to step 4</button> "
                 + "<button type=\"submit\" name=\"bulk\" value=\"all\">Save and fill defaults for every " + (isTable ? "column" : "path") + " of this " + (isTable ? "table" : "interface") + "</button></p>"
                 + "<p class=\"muted\">Defaults fill only empty entries and never change what you typed or chose: the description from the source, the logical element whose name equals "
                 + "the suggested name for the column (if you defined it), and sensitive data = No for names that do not resemble sensitive data. Columns flagged for review are left open.</p></form>");
@@ -911,7 +950,7 @@ final class Wizard {
         } else {
             flash(st, "Saved.", false);
         }
-        redirect(x, "/wizard/4/asset?k=" + URLEncoder.encode(key, StandardCharsets.UTF_8) + "&p=" + intOf(first(f, "p"), 0, 100_000));
+        saved(x, st, "/wizard/4/asset?k=" + URLEncoder.encode(key, StandardCharsets.UTF_8) + "&p=" + intOf(first(f, "p"), 0, 100_000));
     }
 
     /** Fills empty entries of every column or path of one asset with the defaults. Returns how many columns changed. */
@@ -930,8 +969,8 @@ final class Wizard {
         return n;
     }
 
-    private void defaultsAll(HttpExchange x, Session s) throws IOException {
-        WizardState st = s.state;
+    /** Fills empty entries of every included table and interface; returns a message that says what changed. */
+    private String fillAll(WizardState st) {
         int n = 0;
         int assets = 0;
         for (AssetRow r : assetRows(st)) {
@@ -942,7 +981,11 @@ final class Wizard {
             assets++;
             n += applyDefaults(st, r);
         }
-        flash(st, "Defaults were filled in for " + n + " column(s) or path(s) in " + assets + " table(s) and interface(s). Anything you had already entered was kept.", false);
+        return "Defaults were filled in for " + n + " column(s) or path(s) in " + assets + " table(s) and interface(s). Anything you had already entered was kept.";
+    }
+
+    private void defaultsAll(HttpExchange x, Session s) throws IOException {
+        flash(s.state, fillAll(s.state), false);
         redirect(x, "/wizard/4");
     }
 
@@ -1101,7 +1144,7 @@ final class Wizard {
             render(x, 200, s, 6, b.toString());
             return;
         }
-        b.append("<form method=\"post\" action=\"/wizard/6\">").append(csrf(s)).append("<fieldset><legend>Defaults</legend>")
+        b.append("<form method=\"post\" action=\"/wizard/6\" data-save=\"1\">").append(csrf(s)).append("<fieldset><legend>Defaults</legend>")
                 .append("<label>Database ").append(txt("database", d.database, 14)).append("</label> <label>Schema ").append(txt("schema", d.schema, 10)).append("</label> ")
                 .append("<label>Domain ").append(txt("domain", d.domain, 34)).append("</label> <label>Boundary ").append(txt("boundary", d.boundary, 18)).append("</label> ")
                 .append("<label><input type=\"checkbox\" name=\"includeUpstream\" value=\"on\"").append(d.includeUpstream ? " checked" : "")
@@ -1116,7 +1159,7 @@ final class Wizard {
             i++;
         }
         b.append("</tbody></table><input type=\"hidden\" name=\"rows\" value=\"").append(i).append("\">")
-                .append("<p><button type=\"submit\">Save and generate</button> <a href=\"/wizard/5\">Back to step 5</a></p></form>");
+                .append("<p><button type=\"submit\">Save and generate</button> <button type=\"submit\" name=\"next\" value=\"/wizard/5\">Save and back to step 5</button></p></form>");
 
         var result = DatasetService.generate(st, manifest);
         List<Finding> errs = result.findings().stream().filter(f -> f.severity() == com.example.casc.validation.Severity.ERROR).toList();
@@ -1163,7 +1206,7 @@ final class Wizard {
         }
         d.tables.values().removeIf(WizardState.Datasets.Table::isEmpty);
         flash(s.state, "Dataset settings saved.", false);
-        redirect(x, "/wizard/6");
+        saved(x, s.state, "/wizard/6");
     }
 
     private void datasetsDownload(HttpExchange x, Map<String, List<String>> f, Session s) throws Exception {

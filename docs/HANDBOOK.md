@@ -106,7 +106,7 @@ A small generator script was considered and rejected: the files are not repetiti
 | 73 | `backend/src/test/java/com/example/casc/ingest/poi/PoiDocxTests.java` | 46 | Common |
 | 74 | `backend/src/test/java/com/example/casc/ingest/poi/PoiTests.java` | 236 | Common |
 | 75 | `frontend/resources/static/css/app.css` | 71 | Common |
-| 76 | `frontend/resources/static/js/app.js` | 126 | Common |
+| 76 | `frontend/resources/static/js/app.js` | 149 | Common |
 | 77 | `frontend/resources/static/samples/sample-dictionary.csv` | 5 | Common |
 | 78 | `frontend/resources/static/samples/sample-manifest.json` | 76 | Common |
 | 79 | `frontend/resources/static/samples/sample-notes.md` | 15 | Common |
@@ -127,7 +127,7 @@ A small generator script was considered and rejected: the files are not repetiti
 | 94 | `backend/src/main/java/com/example/casc/web/ToolPages.java` | 621 | Common |
 | 95 | `backend/src/main/java/com/example/casc/web/WebServer.java` | 949 | Common |
 | 96 | `backend/src/main/java/com/example/casc/web/WebSupport.java` | 16 | Common |
-| 97 | `backend/src/main/java/com/example/casc/web/Wizard.java` | 1226 | Common |
+| 97 | `backend/src/main/java/com/example/casc/web/Wizard.java` | 1269 | Common |
 | 98 | `backend/src/main/java/com/example/casc/cli/Cli.java` | 1246 | Common |
 | 99 | `backend/src/test/java/com/example/casc/TestKit.java` | 107 | Common |
 | 100 | `backend/src/test/java/com/example/casc/TestServer.java` | 94 | Common |
@@ -143,7 +143,7 @@ A small generator script was considered and rejected: the files are not repetiti
 | 110 | `backend/src/test/java/com/example/casc/ToolTests.java` | 412 | Common |
 | 111 | `backend/src/test/java/com/example/casc/WebToolsTests.java` | 173 | Common |
 | 112 | `backend/src/test/java/com/example/casc/ValidatorTests.java` | 122 | Common |
-| 113 | `backend/src/test/java/com/example/casc/WizardWebTests.java` | 520 | Common |
+| 113 | `backend/src/test/java/com/example/casc/WizardWebTests.java` | 567 | Common |
 | 114 | `backend/src/test/java/com/example/casc/ingest/IngestTests.java` | 467 | Common |
 | 115 | `backend/src/test/java/com/example/casc/ingest/OpenApiTests.java` | 143 | Common |
 | 116 | `backend/src/test/java/com/example/casc/net/NetTests.java` | 242 | Common |
@@ -173,7 +173,7 @@ Handwritten files are the ones above. Generated or output, not typed: `gradlew`,
 
 ## Typing method
 1. Type one file at a time, in the order above, in chunks of 30-60 lines (chunk markers are yours: stop at a closed block). Do not type line numbers. Do not compile until a file is complete.
-2. Checkpoints A, B and C are a clean compile (`javac -d out -encoding UTF-8 <files>` or `gradlew compileJava`) that prints nothing. D: run the tests; expect `182 passed` and 1 skipped without a UTF-8 locale (183 tests in all).
+2. Checkpoints A, B and C are a clean compile (`javac -d out -encoding UTF-8 <files>` or `gradlew compileJava`) that prints nothing. D: run the tests; expect `184 passed` and 1 skipped without a UTF-8 locale (185 tests in all).
 3. Common typing mistakes: a missing `}` closing a `switch` or class; `->` typed as `-` `>`; curly quotes instead of straight quotes;
    `{{` `}}` in HTML templates must stay exactly as written; a `.sh` file saved with CRLF endings; the Unicode escapes `\u2192` and `\u2013` in `TextStrategy` typed literally;
    HTML in `Wizard.java` and `WebServer.java` is built from many short strings, so check each quote and `+`; JSON request and sample files must be valid JSON (the tests parse them); records, pattern matching and text blocks need the JDK 21 compiler.
