@@ -125,6 +125,17 @@ document.addEventListener('DOMContentLoaded', function () {
       reader.readAsText(f, 'UTF-8');
     });
   }
+  var fillers = document.querySelectorAll('input[data-fill]');
+  Array.prototype.forEach.call(fillers, function (input) {
+    input.addEventListener('change', function () {
+      var f = input.files[0];
+      var target = document.getElementById(input.getAttribute('data-fill'));
+      if (!f || !target) { return; }
+      var reader = new FileReader();
+      reader.onload = function () { target.value = reader.result; };
+      reader.readAsText(f, 'UTF-8');
+    });
+  });
   var projectFile = document.getElementById('projectFile');
   var projectText = document.getElementById('projectText');
   if (projectFile && projectText) {

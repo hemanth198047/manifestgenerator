@@ -139,16 +139,20 @@ final class WizardWebTests {
                 contains(page, "Tables and views used by procedures but not defined (2)");
                 contains(page, "Add the missing table and view definitions");
                 eq(0, b.get("/wizard/3").body().split("trade\\.orders", -1).length - 1);
-                contains(b.postRaw("/wizard/1/definitions", form(csrf, "defText", "")).body(), "Paste the definitions");
-                String after = b.post("/wizard/1/definitions", csrf, "defName", "orders.sql", "defText", "CREATE TABLE trade.orders (id INT, qty INT);").body();
-                contains(after, "Definitions added as orders.sql");
-                contains(after, "1 table(s) or view(s) used by procedures are still not defined");
+                contains(page, "name=\"def.0\"");
+                contains(page, "name=\"def.1\"");
+                contains(b.postRaw("/wizard/1/definitions", form(csrf, "defText", "")).body(), "Give the definition of at least one table");
+                // one table at a time, as a plain list of columns
+                String after = b.post("/wizard/1/definitions", csrf, "defTable.0", "trade.orders", "def.0", "id INT\nqty DECIMAL(10,2)\n").body();
+                contains(after, "Definitions added: trade.orders.sql");
+                contains(after, "1 table(s) or view(s) used by procedures are still not defined: trade.summary");
                 contains(after, "Tables and views used by procedures but not defined (1)");
-                String done = b.post("/wizard/1/definitions", csrf, "defName", "orders.sql", "defText", "CREATE TABLE trade.summary (id INT);").body();
-                contains(done, "orders (2).sql");
+                contains(b.get("/wizard/3").body(), "trade.orders");
+                // the second one as a CREATE statement; a name that is no longer missing is ignored
+                String done = b.post("/wizard/1/definitions", csrf, "defTable.0", "trade.summary", "def.0", "CREATE TABLE trade.summary (id INT)").body();
                 contains(done, "Every table and view used by the procedures is now defined");
                 yes(!done.contains("Add the missing table and view definitions"), "the form goes away once nothing is missing");
-                contains(b.get("/wizard/3").body(), "trade.orders");
+                contains(b.get("/wizard/3").body(), "trade.summary");
                 eq(405, b.get("/wizard/1/definitions").statusCode());
                 eq(403, new Browser("http://127.0.0.1:" + server.port()).postRaw("/wizard/1/definitions", form("bad", "defText", "x")).statusCode());
             }

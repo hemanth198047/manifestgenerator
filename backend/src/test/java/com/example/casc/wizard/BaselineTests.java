@@ -72,6 +72,15 @@ public final class BaselineTests {
     }
 
     public static void register() {
+        test("table definitions: a column list becomes CREATE TABLE, a CREATE statement is kept, nothing is invented", () -> {
+            eq("CREATE TABLE trade.o (\n  id INT,\n  qty DECIMAL(10,2)\n);\n", TableDefinitions.toSql("trade.o", "id INT\nqty DECIMAL(10,2),\n"));
+            eq("CREATE TABLE trade.o (\n  id INT,\n  qty DECIMAL(10,2),\n  name VARCHAR(5)\n);\n", TableDefinitions.toSql("trade.o", "id INT, qty DECIMAL(10,2), name VARCHAR(5)"));
+            eq("CREATE TABLE x.y (a INT);\n", TableDefinitions.toSql("trade.o", "CREATE TABLE x.y (a INT)"));
+            eq("CREATE TABLE trade.o (\n  id\n);\n", TableDefinitions.toSql("trade.o", "-- columns\nid"));
+            eq(null, TableDefinitions.toSql("trade.o", "  \n -- nothing\n"));
+            eq(null, TableDefinitions.toSql("trade.o", null));
+        });
+
         test("procedures: ingest lists the tables that no source defines and asks for their definitions", () -> {
             java.nio.file.Path dir = tempDir("casc-undefined");
             java.nio.file.Path sql = dir.resolve("p.sql");

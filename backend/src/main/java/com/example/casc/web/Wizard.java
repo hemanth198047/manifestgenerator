@@ -311,13 +311,22 @@ final class Wizard {
         if (st.bundle != null) {
             b.append(TracePage.baselineHtml(st.baselineReport));
             b.append(WebServer.bundleHtml(st.bundle, List.of(), st.options, false));
-            if (!com.example.casc.ingest.ProcedureTables.find(st.bundle).isEmpty()) {
+            List<com.example.casc.ingest.ProcedureTables.Missing> missing = com.example.casc.ingest.ProcedureTables.find(st.bundle);
+            if (!missing.isEmpty()) {
                 b.append("<h2>Add the missing table and view definitions</h2><form method=\"post\" action=\"/wizard/1/definitions\">").append(csrf(s))
-                        .append("<p class=\"muted\">Paste CREATE TABLE or CREATE VIEW statements (or a CSV data dictionary) for the tables and views listed above, or load a file. "
-                                + "They are added as a source; tables that are still missing stay listed. Then the tables go through steps 3 and 4 like any other.</p>"
-                                + "<p><input type=\"file\" id=\"defFile\" accept=\".sql,.csv,.tsv,.txt,.md\"> <label>Name <input type=\"text\" name=\"defName\" id=\"defName\" value=\"\" size=\"24\" placeholder=\"table-definitions.sql\"></label></p>"
-                                + "<p><textarea id=\"defText\" name=\"defText\" rows=\"6\" spellcheck=\"false\" placeholder=\"CREATE TABLE trade.orders (id INT, qty INT);\"></textarea></p>"
-                                + "<p><button type=\"submit\">Add definitions</button></p></form>");
+                        .append("<p class=\"muted\">Give the definition of each table or view separately: a CREATE TABLE or CREATE VIEW statement, or just its columns (one per line, as <code>name type</code>). "
+                                + "Leave a table empty to add it later. Each one is added as its own source, then everything is read again and the tables go through steps 3 and 4 like any other.</p>");
+                for (int i = 0; i < missing.size(); i++) {
+                    com.example.casc.ingest.ProcedureTables.Missing m = missing.get(i);
+                    b.append("<fieldset class=\"missing\"><legend><code>").append(h(m.table())).append("</code></legend><p class=\"muted\">Used by ")
+                            .append(h(String.join(", ", m.procedures()))).append("</p><input type=\"hidden\" name=\"defTable.").append(i).append("\" value=\"").append(h(m.table())).append("\">")
+                            .append("<p><input type=\"file\" data-fill=\"def.").append(i).append("\" accept=\".sql,.csv,.tsv,.txt,.md\"></p>")
+                            .append("<p><textarea id=\"def.").append(i).append("\" name=\"def.").append(i).append("\" rows=\"4\" spellcheck=\"false\" placeholder=\"id INT\nname VARCHAR(50)\"></textarea></p></fieldset>");
+                }
+                b.append("<details><summary>Or add several definitions at once (a whole SQL file or a data dictionary)</summary>"
+                        + "<p><input type=\"file\" id=\"defFile\" accept=\".sql,.csv,.tsv,.txt,.md\"> <label>Name <input type=\"text\" name=\"defName\" id=\"defName\" value=\"\" size=\"24\" placeholder=\"table-definitions.sql\"></label></p>"
+                        + "<p><textarea id=\"defText\" name=\"defText\" rows=\"6\" spellcheck=\"false\" placeholder=\"CREATE TABLE trade.orders (id INT, qty INT);\"></textarea></p></details>"
+                        + "<p><button type=\"submit\">Add definitions</button></p></form>");
             }
             b.append("<p><a class=\"button\" href=\"/wizard/2\">Continue to step 2</a></p>");
         }
@@ -381,22 +390,45 @@ final class Wizard {
     /** Adds pasted or loaded table definitions as one more source, then reads all sources again. */
     private void definitionsPost(HttpExchange x, Map<String, List<String>> f, Session s) throws Exception {
         WizardState st = s.state;
-        String text = first(f, "defText");
-        String name = first(f, "defName").trim();
-        if (text.isBlank()) {
-            flash(st, "Paste the definitions or load a file first.", true);
+        List<com.example.casc.ingest.ProcedureTables.Missing> missing = st.bundle == null ? List.of() : com.example.casc.ingest.ProcedureTables.find(st.bundle);
+        List<String[]> adds = new ArrayList<>();      // {source name, text}
+        List<String> unreadable = new ArrayList<>();
+        for (int i = 0; i < missing.size() && i < 500; i++) {
+            String text = first(f, "def." + i);
+            if (text.isBlank()) {
+                continue;
+            }
+            String table = first(f, "defTable." + i);
+            com.example.casc.ingest.ProcedureTables.Missing m = missing.stream().filter(k -> k.table().equals(table)).findFirst().orElse(null);
+            if (m == null) {
+                continue;      // the list changed since the page was drawn; the table is no longer missing
+            }
+            String sql = com.example.casc.wizard.TableDefinitions.toSql(m.table(), text);
+            if (sql == null) {
+                unreadable.add(m.table());
+                continue;
+            }
+            adds.add(new String[] {m.table() + ".sql", sql});
+        }
+        String bulk = first(f, "defText");
+        if (!bulk.isBlank()) {
+            String name = first(f, "defName").trim();
+            adds.add(new String[] {name.isEmpty() ? "table-definitions.sql" : name, bulk});
+        }
+        if (adds.isEmpty()) {
+            flash(st, unreadable.isEmpty() ? "Give the definition of at least one table first." : "No columns were found for " + String.join(", ", unreadable) + ".", true);
             redirect(x, "/wizard/1");
             return;
         }
-        if (name.isEmpty()) {
-            name = "table-definitions.sql";
+        long chars = 0;
+        for (String[] a : adds) {
+            if (a[0].length() > 200 || a[0].contains("/") || a[0].contains("\\") || a[0].chars().anyMatch(Character::isISOControl)) {
+                flash(st, "The source name must be a plain label of at most 200 characters.", true);
+                redirect(x, "/wizard/1");
+                return;
+            }
+            chars += a[1].length();
         }
-        if (name.length() > 200 || name.contains("/") || name.contains("\\") || name.chars().anyMatch(Character::isISOControl)) {
-            flash(st, "The source name must be a plain label of at most 200 characters.", true);
-            redirect(x, "/wizard/1");
-            return;
-        }
-        long chars = text.length();
         for (SourceInput in : st.sources) {
             chars += in.size();
         }
@@ -405,22 +437,31 @@ final class Wizard {
             redirect(x, "/wizard/1");
             return;
         }
-        String label = name;
-        int n = 2;
-        while (true) {
-            final String candidate = label;
-            if (st.sources.stream().noneMatch(in -> in.name().equals(candidate))) {
-                break;
+        int before = missing.size();
+        List<String> names = new ArrayList<>();
+        for (String[] a : adds) {
+            String label = a[0];
+            String base = a[0];
+            int n = 2;
+            while (true) {
+                final String candidate = label;
+                if (st.sources.stream().noneMatch(in -> in.name().equals(candidate))) {
+                    break;
+                }
+                int dot = base.lastIndexOf('.');
+                label = dot > 0 ? base.substring(0, dot) + " (" + n++ + ")" + base.substring(dot) : base + " (" + n++ + ")";
             }
-            int dot = name.lastIndexOf('.');
-            label = dot > 0 ? name.substring(0, dot) + " (" + n++ + ")" + name.substring(dot) : name + " (" + n++ + ")";
+            st.sources.add(SourceInput.of(label, a[1]));
+            names.add(label);
         }
-        int before = st.bundle == null ? 0 : com.example.casc.ingest.ProcedureTables.find(st.bundle).size();
-        st.sources.add(SourceInput.of(label, text));
         svc.ingest(st);
-        int after = com.example.casc.ingest.ProcedureTables.find(st.bundle).size();
-        flash(st, "Definitions added as " + label + ". " + (after == 0 ? "Every table and view used by the procedures is now defined." : after + " table(s) or view(s) used by procedures are still not defined.")
-                + (after >= before && before > 0 ? " Check that the names match (schema and table)." : ""), false);
+        List<com.example.casc.ingest.ProcedureTables.Missing> now = com.example.casc.ingest.ProcedureTables.find(st.bundle);
+        int after = now.size();
+        flash(st, "Definitions added: " + String.join(", ", names) + ". "
+                + (after == 0 ? "Every table and view used by the procedures is now defined."
+                        : after + " table(s) or view(s) used by procedures are still not defined: " + now.stream().map(com.example.casc.ingest.ProcedureTables.Missing::table).collect(java.util.stream.Collectors.joining(", ")) + ".")
+                + (after >= before ? " Check that the names match (schema and table)." : "")
+                + (unreadable.isEmpty() ? "" : " No columns were found for " + String.join(", ", unreadable) + "."), false);
         saved(x, st, "/wizard/1");
     }
 
