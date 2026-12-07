@@ -214,7 +214,7 @@ public final class Cli {
         p.println("  export --input FILE --output FILE [--format json|yaml] [--overwrite] [--allow-invalid]");
         p.println("  explain [CODE]                                        explain a finding code in plain language (no CODE: list all codes)");
         p.println("Ingest (read sources, draft a manifest)");
-        p.println("  ingest --input-files PATH [--input-files PATH ...] [--url URL ...]   read SQL, CSV, TSV, TXT, Markdown, OpenAPI JSON");
+        p.println("  ingest --input-files PATH [--input-files PATH ...] [--url URL ...]   read SQL (stored procedures are scanned, never run), CSV, TSV, TXT, Markdown, OpenAPI JSON");
         p.println("         [--url-allow HOST ...] [--url-allow-http] [--url-timeout S] [--url-max-bytes N]   URL fetching (blocked unless hosts are allowed)");
         p.println("         [--bundle-output FILE] [--json] [--root DIR] [--dialect D] [--delimiter D] [--no-header] [--header-row N]");
         p.println("         [--sheet NAME|NUMBER] (spreadsheets, with the POI adapter)");

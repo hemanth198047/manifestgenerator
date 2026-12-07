@@ -17,7 +17,7 @@ Do not type generated files: `gradlew`, `gradlew.bat` and `gradle/wrapper/*` com
 | Transfer restrictions | Everything is plain text typed by hand: no Base64, archives or downloads |
 
 ## Size and a recommended way to type it
-140 files and about 20840 lines in the inventory. Plan for several sessions.
+140 files and about 20893 lines in the inventory. Plan for several sessions.
 Type in this order and stop at each checkpoint:
 1. Build files and the `domain`, `profile`, `json`, `validation`, `manifest` and `output` packages: the core. Checkpoint A: compile.
 2. `ingest`, `net`, `wizard`, `agent` and `app`: the engines. Checkpoint B: compile.
@@ -85,13 +85,13 @@ A small generator script was considered and rejected: the files are not repetiti
 | 52 | `backend/src/main/java/com/example/casc/wizard/SystemKeys.java` | 29 | Common |
 | 53 | `backend/src/main/java/com/example/casc/wizard/WizardService.java` | 145 | Common |
 | 54 | `backend/src/main/java/com/example/casc/wizard/WizardState.java` | 223 | Common |
-| 55 | `backend/src/main/java/com/example/casc/agent/AgentTools.java` | 152 | Common |
+| 55 | `backend/src/main/java/com/example/casc/agent/AgentTools.java` | 181 | Common |
 | 56 | `backend/src/main/java/com/example/casc/agent/BundleReader.java` | 127 | Common |
 | 57 | `backend/src/main/java/com/example/casc/agent/Fields.java` | 90 | Common |
 | 58 | `backend/src/main/java/com/example/casc/agent/ToolException.java` | 16 | Common |
 | 59 | `backend/src/main/java/com/example/casc/agent/UserInputs.java` | 247 | Common |
 | 60 | `backend/src/main/java/com/example/casc/app/Capability.java` | 17 | Common |
-| 61 | `backend/src/main/java/com/example/casc/app/CapabilityService.java` | 82 | Common |
+| 61 | `backend/src/main/java/com/example/casc/app/CapabilityService.java` | 86 | Common |
 | 62 | `backend/src/main/java/com/example/casc/app/CapabilityUnavailableException.java` | 10 | Common |
 | 63 | `backend/src/main/java/com/example/casc/app/DraftPipeline.java` | 66 | Common |
 | 64 | `backend/src/main/java/com/example/casc/app/ExportResult.java` | 8 | Common |
@@ -143,7 +143,7 @@ A small generator script was considered and rejected: the files are not repetiti
 | 110 | `backend/src/test/java/com/example/casc/OutputTests.java` | 107 | Common |
 | 111 | `backend/src/test/java/com/example/casc/SplitLoaderRunner.java` | 44 | Common |
 | 112 | `backend/src/test/java/com/example/casc/TestRunner.java` | 70 | Common |
-| 113 | `backend/src/test/java/com/example/casc/ToolTests.java` | 412 | Common |
+| 113 | `backend/src/test/java/com/example/casc/ToolTests.java` | 432 | Common |
 | 114 | `backend/src/test/java/com/example/casc/WebToolsTests.java` | 173 | Common |
 | 115 | `backend/src/test/java/com/example/casc/ValidatorTests.java` | 122 | Common |
 | 116 | `backend/src/test/java/com/example/casc/WizardWebTests.java` | 598 | Common |
@@ -178,11 +178,11 @@ Handwritten files are the ones above. Generated or output, not typed: `gradlew`,
 
 ## Typing method
 1. Type one file at a time, in the order above, in chunks of 30-60 lines (chunk markers are yours: stop at a closed block). Do not type line numbers. Do not compile until a file is complete.
-2. Checkpoints A, B and C are a clean compile (`javac -d out -encoding UTF-8 <files>` or `gradlew compileJava`) that prints nothing. D: run the tests; expect `195 passed` and 1 skipped without a UTF-8 locale (185 tests in all).
+2. Checkpoints A, B and C are a clean compile (`javac -d out -encoding UTF-8 <files>` or `gradlew compileJava`) that prints nothing. D: run the tests; expect `196 passed` and 1 skipped without a UTF-8 locale (185 tests in all).
 3. Common typing mistakes: a missing `}` closing a `switch` or class; `->` typed as `-` `>`; curly quotes instead of straight quotes;
    `{{` `}}` in HTML templates must stay exactly as written; a `.sh` file saved with CRLF endings; the Unicode escapes `\u2192` and `\u2013` in `TextStrategy` typed literally;
    HTML in `Wizard.java` and `WebServer.java` is built from many short strings, so check each quote and `+`; JSON request and sample files must be valid JSON (the tests parse them); records, pattern matching and text blocks need the JDK 21 compiler.
-4. Expected results: A, B and C print nothing; D prints one `PASS` line per test and `195 passed, 0 failed`. Then run the same tests with main and test in separate class loaders (`bash infrastructure/ci/build-without-gradle.sh` does both): `SplitLoaderRunner` must also report `125 passed`.
+4. Expected results: A, B and C print nothing; D prints one `PASS` line per test and `196 passed, 0 failed`. Then run the same tests with main and test in separate class loaders (`bash infrastructure/ci/build-without-gradle.sh` does both): `SplitLoaderRunner` must also report `125 passed`.
 5. `AccessAudit` (a test) lists any class, method or field of the main code that a test uses without it being `public`. If you see `IllegalAccessError` or "is not public in ...; cannot be accessed from outside package", a class or method that tests use is missing `public`: compare it with the repository version.
 
 ## Commands

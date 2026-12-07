@@ -28,7 +28,7 @@ Request: `{"manifest": {...}}`. Result: `valid`, counts, `findings` (rule code, 
 A manifest that is not an object is reported as a finding, like the `validate` command.
 
 ### `generate_casc_manifest`
-Request: `{"parsedMetadata": <ingest_sources result>, "userInputs": {...}, "format": "json"|"yaml"}`. `parsedMetadata` is read back strictly; hand-made or edited bundles that do not fit are rejected.
+Request: `{"parsedMetadata": <ingest_sources result>, "userInputs": {...}, "baseline": <an earlier manifest object>, "format": "json"|"yaml"}`. `baseline` is optional: its decisions are carried to the tables, columns, interfaces and fields that still exist (matched by name, only where `userInputs` gives none) and the answer has a `baseline` object with the counts and the new and removed items (docs/UPDATING.md). `parsedMetadata` is read back strictly; hand-made or edited bundles that do not fit are rejected.
 Result: `content`, `format`, `exportable` (false while errors exist), `validationLevel`, `profile`, `report`, and `decisions` (`id`, `message`, `acknowledgeable`, `acknowledged`).
 
 `userInputs` (all optional; nothing is invented when something is missing):

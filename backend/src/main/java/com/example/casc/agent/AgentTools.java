@@ -50,12 +50,13 @@ public final class AgentTools {
 
     public static List<Descriptor> descriptors() {
         return List.of(
-                new Descriptor(INGEST, "Extract tables, columns, terms, interface candidates and findings from inline sources (and allowlisted URLs). "
+                new Descriptor(INGEST, "Extract tables, columns, terms, interface candidates, stored procedures (scanned, never run: tables read, written, called) and findings from inline sources (and allowlisted URLs). "
                         + "Returns the bundle to pass on as parsedMetadata.", List.of("sources"), List.of("urls", "options")),
                 new Descriptor(VALIDATE, "Check a CasC manifest object with the local validation rules. Returns findings with paths and corrections. "
                         + "Level reached: LOCAL (not the official schema, not FDC acceptance).", List.of("manifest"), List.of()),
                 new Descriptor(GENERATE, "Build an UNREVIEWED manifest from parsedMetadata (the ingest_sources result) and the user's decisions. "
-                        + "Returns the content, the validation report and the decisions still open.", List.of("parsedMetadata"), List.of("userInputs", "format")));
+                        + "Optional baseline: an earlier manifest (object) whose decisions are carried to the tables, columns, interfaces and fields that still exist (matched by name, only where userInputs gives none); the result lists what is new and what is gone. "
+                        + "Returns the content, the validation report and the decisions still open.", List.of("parsedMetadata"), List.of("userInputs", "format", "baseline")));
     }
 
     public Map<String, Object> call(String tool, Object request) throws ToolException {
@@ -118,7 +119,7 @@ public final class AgentTools {
 
     private Map<String, Object> generate(Object request) throws CapabilityUnavailableException {
         Map<String, Object> m = Fields.obj(request, "request");
-        Fields.only(m, "request", Set.of("parsedMetadata", "userInputs", "format"));
+        Fields.only(m, "request", Set.of("parsedMetadata", "userInputs", "format", "baseline"));
         if (!m.containsKey("parsedMetadata")) {
             throw new IllegalArgumentException("request.parsedMetadata: required (the result of ingest_sources)");
         }
@@ -127,6 +128,16 @@ public final class AgentTools {
         WizardState st = new WizardState();
         st.bundle = bundle;
         UserInputs.apply(st, bundle, m.get("userInputs"));
+        com.example.casc.wizard.Baseline.Report base = com.example.casc.wizard.Baseline.Report.none();
+        if (m.get("baseline") != null) {
+            if (!(m.get("baseline") instanceof Map)) {
+                throw new IllegalArgumentException("request.baseline: must be a manifest object");
+            }
+            st.baselineName = "baseline";
+            st.baselineText = com.example.casc.json.Json.write(m.get("baseline"));
+            base = com.example.casc.wizard.Baseline.apply(st);
+            st.baselineReport = base;
+        }
         WizardService.Review rv = wizard.review(st, format == null ? "json" : format);
         ExportResult r = rv.result();
         Map<String, Object> t = new LinkedHashMap<>();
@@ -146,6 +157,24 @@ public final class AgentTools {
             open.add(o);
         }
         t.put("decisions", open);
+        if (base.present()) {
+            Map<String, Object> b = new LinkedHashMap<>();
+            b.put("tablesMatched", base.tablesMatched());
+            b.put("columnsCarried", base.columnsCarried());
+            b.put("interfacesMatched", base.interfacesMatched());
+            b.put("fieldsCarried", base.fieldsCarried());
+            b.put("topLevelCarried", base.topLevelCarried());
+            b.put("newTables", new ArrayList<Object>(base.newTables()));
+            b.put("removedTables", new ArrayList<Object>(base.removedTables()));
+            b.put("newColumns", new ArrayList<Object>(base.newColumns()));
+            b.put("removedColumns", new ArrayList<Object>(base.removedColumns()));
+            b.put("newInterfaces", new ArrayList<Object>(base.newInterfaces()));
+            b.put("removedInterfaces", new ArrayList<Object>(base.removedInterfaces()));
+            b.put("newFields", new ArrayList<Object>(base.newFields()));
+            b.put("removedFields", new ArrayList<Object>(base.removedFields()));
+            b.put("findings", new com.example.casc.validation.ValidationReport(base.findings()).toTree());
+            t.put("baseline", b);
+        }
         t.put("content", r.content());
         return t;
     }

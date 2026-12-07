@@ -166,6 +166,26 @@ final class ToolTests {
             eq(Boolean.FALSE, ((Map<?, ?>) call("generate_casc_manifest", generateRequest("{\"tables\":{\"trade.orders\":{\"include\":false}}}")).get("report")).get("valid") == null);
         });
 
+        test("generate: an earlier manifest as baseline carries its decisions, reports the differences and must be an object", () -> {
+            String inputs = "{\"system\":{\"databaseLogicalName\":\"TRADE_DB\",\"databaseType\":\"Oracle\"},"
+                    + "\"services\":[{\"name\":\"TradeService\",\"isDeployedOnPrem\":true}],"
+                    + "\"elements\":[{\"name\":\"Trade Quantity\",\"logicalServices\":[\"TradeService\"]}],"
+                    + "\"tables\":{\"trade.orders\":{\"tableType\":\"Reference\",\"columns\":{\"trade_qty\":{\"systemDataElement\":\"Trade Quantity\","
+                    + "\"sensitiveDataAttestation\":\"No\",\"description\":\"Reviewed\"}}}}}";
+            String old = (String) call("generate_casc_manifest", generateRequest(inputs)).get("content");
+            String req = "{\"parsedMetadata\":" + Json.write(parsed()) + ",\"baseline\":" + old + "}";
+            Map<?, ?> r = call("generate_casc_manifest", req);
+            String content = (String) r.get("content");
+            contains(content, "\"Reference\"");
+            contains(content, "\"Reviewed\"");
+            contains(content, "TradeService");
+            Map<?, ?> b = (Map<?, ?>) r.get("baseline");
+            eq(1, ((Number) b.get("tablesMatched")).intValue());
+            yes(((Number) b.get("columnsCarried")).intValue() >= 1, "a column decision was carried");
+            yes(!call("generate_casc_manifest", generateRequest(inputs)).containsKey("baseline"), "no baseline, no report");
+            contains(code("generate_casc_manifest", "{\"parsedMetadata\":" + Json.write(parsed()) + ",\"baseline\":\"text\"}"), "baseline");
+        });
+
         test("generate: OpenAPI interfaces need an explicit direction and honour excluded paths", () -> {
             String api = Json.writeCompact(resource("/static/samples/sample-openapi.json"));
             Object parsed = Json.parse(Json.write(call("ingest_sources", "{\"sources\":[{\"name\":\"api.json\",\"text\":" + api + "}]}")));

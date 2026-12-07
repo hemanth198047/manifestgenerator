@@ -39,7 +39,7 @@ It prints the comparison (matched tables, carried decisions, new and removed tab
 - Project files (`.json` saved from the wizard) keep the old manifest and the list of what was carried.
 
 ### Not covered
-The REST contracts (`/api/draft`) and the agent tools do not take an earlier manifest yet; the Quick draft page (`/sources`) does not either. Use the wizard or the command line.
+The Quick draft page (`/sources`) and the REST contract `/api/draft` do not take an earlier manifest. Use the wizard, the command line, or the agent tool `generate_casc_manifest` (also `POST /api/tool/generate_casc_manifest`) with its optional `baseline` object: the old manifest is passed as JSON, its decisions are carried where `userInputs` gives none, and the answer has a `baseline` object listing the counts and the new and removed items.
 
 ## 2. Stored procedures, functions, triggers and packages
 

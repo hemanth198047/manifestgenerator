@@ -34,7 +34,7 @@ public final class CapabilityService {
                 ? new Capability("SQL DML lineage (table level)", Status.AVAILABLE,
                         "Adapter " + String.join(", ", SqlStrategy.analyzerIds()) + ": INSERT, UPDATE, MERGE and CREATE TABLE AS give table-to-table lineage hints. Column-level lineage is not inferred.")
                 : new Capability("SQL DML and transformation lineage", Status.UNAVAILABLE,
-                        "INSERT, UPDATE, MERGE and SELECT are reported but not analysed. Needs the JSqlParser adapter (docs/ADAPTERS.md).");
+                        "INSERT, UPDATE, MERGE and SELECT outside procedures are reported but not analysed. Needs the JSqlParser adapter (docs/ADAPTERS.md).");
         List<Capability> all = new ArrayList<>(List.of(
                 new Capability("Manifest import (JSON)", Status.AVAILABLE,
                         "Strict JSON parser built into the application."),
@@ -56,7 +56,11 @@ public final class CapabilityService {
                         "Headings, dictionary tables, candidate terms and lineage text. Interface definitions are not detected."),
                 new Capability("SQL ingestion (documented subset)", Status.AVAILABLE,
                         "CREATE TABLE/VIEW, ALTER TABLE ADD, COMMENT ON, PRIMARY KEY. Other statements are reported, never guessed."),
+                new Capability("Stored procedure, function and trigger scan", Status.AVAILABLE,
+                        "Procedures, functions, triggers and packages are scanned, never run: tables read, written and called, as table-level hints (dynamic SQL is flagged, not followed). They become transformations only when chosen in wizard step 4 (docs/UPDATING.md)."),
                 dml,
+                new Capability("Update from an earlier manifest", Status.AVAILABLE,
+                        "Start from an earlier manifest: sources give the structure and its decisions are carried to what still exists (matched by name, once); new and removed items are listed. Wizard step 1, ingest --baseline FILE and the baseline field of generate_casc_manifest (docs/UPDATING.md)."),
                 new Capability("Draft manifest from sources", Status.AVAILABLE,
                         "Databases, schemas, tables and columns only; services, elements, PII and attestations stay for review."),
                 new Capability("OpenAPI / Swagger JSON ingestion", Status.AVAILABLE,
