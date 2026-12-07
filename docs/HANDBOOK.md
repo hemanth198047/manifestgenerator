@@ -17,7 +17,7 @@ Do not type generated files: `gradlew`, `gradlew.bat` and `gradle/wrapper/*` com
 | Transfer restrictions | Everything is plain text typed by hand: no Base64, archives or downloads |
 
 ## Size and a recommended way to type it
-128 files and about 16302 lines: roughly 10149 lines of main Java, 3538 of test Java and 1303 of optional adapter code and tests, the rest are frontend files, docs, scripts and samples. Plan for several sessions.
+133 files and about 18495 lines in the inventory. Plan for several sessions.
 Type in this order and stop at each checkpoint:
 1. Build files and the `domain`, `profile`, `json`, `validation`, `manifest` and `output` packages: the core. Checkpoint A: compile.
 2. `ingest`, `net`, `wizard`, `agent` and `app`: the engines. Checkpoint B: compile.
@@ -32,8 +32,8 @@ A small generator script was considered and rejected: the files are not repetiti
 | Seq | Path | Lines | OS |
 |-----|------|-------|----|
 | 1 | `settings.gradle` | 3 | Common |
-| 2 | `build.gradle` | 179 | Common |
-| 3 | `.gitignore` | 33 | Common |
+| 2 | `build.gradle` | 184 | Common |
+| 3 | `.gitignore` | 36 | Common |
 | 4 | `.gitattributes` | 5 | Common |
 | 5 | `.editorconfig` | 11 | Common |
 | 6 | `backend/src/main/java/com/example/casc/domain/CasCManifest.java` | 57 | Common |
@@ -41,11 +41,11 @@ A small generator script was considered and rejected: the files are not repetiti
 | 8 | `backend/src/main/java/com/example/casc/profile/SchemaProfile.java` | 18 | Common |
 | 9 | `backend/src/main/java/com/example/casc/json/Json.java` | 385 | Common |
 | 10 | `backend/src/main/java/com/example/casc/json/JsonException.java` | 9 | Common |
-| 11 | `backend/src/main/java/com/example/casc/validation/CasCValidatorService.java` | 327 | Common |
+| 11 | `backend/src/main/java/com/example/casc/validation/CasCValidatorService.java` | 343 | Common |
 | 12 | `backend/src/main/java/com/example/casc/validation/Finding.java` | 30 | Common |
 | 13 | `backend/src/main/java/com/example/casc/validation/Severity.java` | 3 | Common |
 | 14 | `backend/src/main/java/com/example/casc/validation/ValidationReport.java` | 45 | Common |
-| 15 | `backend/src/main/java/com/example/casc/manifest/ManifestMapper.java` | 564 | Common |
+| 15 | `backend/src/main/java/com/example/casc/manifest/ManifestMapper.java` | 638 | Common |
 | 16 | `backend/src/main/java/com/example/casc/output/JsonManifestSerializer.java` | 18 | Common |
 | 17 | `backend/src/main/java/com/example/casc/output/ManifestSerializer.java` | 15 | Common |
 | 18 | `backend/src/main/java/com/example/casc/output/YamlManifestSerializer.java` | 139 | Common |
@@ -75,12 +75,12 @@ A small generator script was considered and rejected: the files are not repetiti
 | 42 | `backend/src/main/java/com/example/casc/wizard/ManifestAssembler.java` | 199 | Common |
 | 43 | `backend/src/main/java/com/example/casc/wizard/NameSuggester.java` | 57 | Common |
 | 44 | `backend/src/main/java/com/example/casc/wizard/PiiHints.java` | 31 | Common |
-| 45 | `backend/src/main/java/com/example/casc/wizard/ProjectFile.java` | 326 | Common |
+| 45 | `backend/src/main/java/com/example/casc/wizard/ProjectFile.java` | 363 | Common |
 | 46 | `backend/src/main/java/com/example/casc/wizard/Reconciler.java` | 160 | Common |
 | 47 | `backend/src/main/java/com/example/casc/wizard/SessionStore.java` | 100 | Common |
 | 48 | `backend/src/main/java/com/example/casc/wizard/SystemKeys.java` | 29 | Common |
 | 49 | `backend/src/main/java/com/example/casc/wizard/WizardService.java` | 111 | Common |
-| 50 | `backend/src/main/java/com/example/casc/wizard/WizardState.java` | 177 | Common |
+| 50 | `backend/src/main/java/com/example/casc/wizard/WizardState.java` | 212 | Common |
 | 51 | `backend/src/main/java/com/example/casc/agent/AgentTools.java` | 152 | Common |
 | 52 | `backend/src/main/java/com/example/casc/agent/BundleReader.java` | 127 | Common |
 | 53 | `backend/src/main/java/com/example/casc/agent/Fields.java` | 90 | Common |
@@ -91,7 +91,7 @@ A small generator script was considered and rejected: the files are not repetiti
 | 58 | `backend/src/main/java/com/example/casc/app/CapabilityUnavailableException.java` | 10 | Common |
 | 59 | `backend/src/main/java/com/example/casc/app/DraftPipeline.java` | 66 | Common |
 | 60 | `backend/src/main/java/com/example/casc/app/ExportResult.java` | 8 | Common |
-| 61 | `backend/src/main/java/com/example/casc/app/ExportService.java` | 91 | Common |
+| 61 | `backend/src/main/java/com/example/casc/app/ExportService.java` | 92 | Common |
 | 62 | `backend/src/main/java/com/example/casc/ingest/jsoup/HtmlStrategy.java` | 158 | Common |
 | 63 | `backend/src/main/java/com/example/casc/ingest/jsqlparser/JSqlParserAnalyzer.java` | 95 | Common |
 | 64 | `backend/src/main/java/com/example/casc/ingest/pdfbox/PdfStrategy.java` | 107 | Common |
@@ -104,61 +104,66 @@ A small generator script was considered and rejected: the files are not repetiti
 | 71 | `backend/src/test/java/com/example/casc/ingest/pdfbox/PdfTests.java` | 100 | Common |
 | 72 | `backend/src/test/java/com/example/casc/ingest/poi/PoiDocxTests.java` | 46 | Common |
 | 73 | `backend/src/test/java/com/example/casc/ingest/poi/PoiTests.java` | 236 | Common |
-| 74 | `frontend/resources/static/css/app.css` | 37 | Common |
-| 75 | `frontend/resources/static/js/app.js` | 113 | Common |
+| 74 | `frontend/resources/static/css/app.css` | 40 | Common |
+| 75 | `frontend/resources/static/js/app.js` | 126 | Common |
 | 76 | `frontend/resources/static/samples/sample-dictionary.csv` | 5 | Common |
 | 77 | `frontend/resources/static/samples/sample-manifest.json` | 76 | Common |
 | 78 | `frontend/resources/static/samples/sample-notes.md` | 15 | Common |
 | 79 | `frontend/resources/static/samples/sample-openapi.json` | 51 | Common |
 | 80 | `frontend/resources/static/samples/sample-schema.sql` | 17 | Common |
 | 81 | `frontend/resources/templates/home.html` | 13 | Common |
-| 82 | `frontend/resources/templates/layout.html` | 27 | Common |
-| 83 | `frontend/resources/templates/sources.html` | 22 | Common |
-| 84 | `frontend/resources/templates/validate.html` | 18 | Common |
-| 85 | `frontend/resources/templates/wizard.html` | 3 | Common |
-| 86 | `backend/src/main/java/com/example/casc/Main.java` | 20 | Common |
-| 87 | `backend/src/main/java/com/example/casc/web/Html.java` | 24 | Common |
-| 88 | `backend/src/main/java/com/example/casc/web/Templates.java` | 57 | Common |
-| 89 | `backend/src/main/java/com/example/casc/web/WebServer.java` | 941 | Common |
-| 90 | `backend/src/main/java/com/example/casc/web/WebSupport.java` | 16 | Common |
-| 91 | `backend/src/main/java/com/example/casc/web/Wizard.java` | 1009 | Common |
-| 92 | `backend/src/main/java/com/example/casc/cli/Cli.java` | 577 | Common |
-| 93 | `backend/src/test/java/com/example/casc/TestKit.java` | 107 | Common |
-| 94 | `backend/src/test/java/com/example/casc/TestServer.java` | 94 | Common |
-| 95 | `backend/src/test/java/com/example/casc/AccessAudit.java` | 177 | Common |
-| 96 | `backend/src/test/java/com/example/casc/AccessTests.java` | 50 | Common |
-| 97 | `backend/src/test/java/com/example/casc/AppTests.java` | 232 | Common |
-| 98 | `backend/src/test/java/com/example/casc/DomainTests.java` | 85 | Common |
-| 99 | `backend/src/test/java/com/example/casc/FuzzTests.java` | 138 | Common |
-| 100 | `backend/src/test/java/com/example/casc/IngestAppTests.java` | 406 | Common |
-| 101 | `backend/src/test/java/com/example/casc/OutputTests.java` | 107 | Common |
-| 102 | `backend/src/test/java/com/example/casc/SplitLoaderRunner.java` | 44 | Common |
-| 103 | `backend/src/test/java/com/example/casc/TestRunner.java` | 60 | Common |
-| 104 | `backend/src/test/java/com/example/casc/ToolTests.java` | 412 | Common |
-| 105 | `backend/src/test/java/com/example/casc/ValidatorTests.java` | 122 | Common |
-| 106 | `backend/src/test/java/com/example/casc/WizardWebTests.java` | 348 | Common |
-| 107 | `backend/src/test/java/com/example/casc/ingest/IngestTests.java` | 467 | Common |
-| 108 | `backend/src/test/java/com/example/casc/ingest/OpenApiTests.java` | 143 | Common |
-| 109 | `backend/src/test/java/com/example/casc/net/NetTests.java` | 242 | Common |
-| 110 | `backend/src/test/java/com/example/casc/wizard/WizardTests.java` | 308 | Common |
-| 111 | `.github/workflows/ci.yml` | 64 | Common |
-| 112 | `infrastructure/README.md` | 66 | Common |
-| 113 | `infrastructure/ci/README.md` | 24 | Common |
-| 114 | `infrastructure/ci/build-without-gradle.ps1` | 88 | Windows (PowerShell) |
-| 115 | `infrastructure/ci/build-without-gradle.sh` | 98 | Linux/Git Bash (LF, executable) |
-| 116 | `infrastructure/ci/expected-manifest.sha256` | 1 | Common |
-| 117 | `infrastructure/ci/verify.ps1` | 46 | Windows (PowerShell) |
-| 118 | `infrastructure/ci/verify.sh` | 36 | Linux/Git Bash (LF, executable) |
-| 119 | `infrastructure/integrations/claude/casc-manifest-generator/SKILL.md` | 49 | Common |
-| 120 | `infrastructure/integrations/copilot/copilot-instructions.md` | 19 | Common |
-| 121 | `infrastructure/integrations/copilot/instructions/casc-manifests.instructions.md` | 11 | Common |
-| 122 | `infrastructure/integrations/examples/generate_casc_manifest.request.json` | 103 | Common |
-| 123 | `infrastructure/integrations/examples/ingest_sources.request.json` | 9 | Common |
-| 124 | `infrastructure/integrations/examples/validate_manifest_payload.request.json` | 30 | Common |
-| 125 | `infrastructure/launchers/run-cli.bat` | 10 | Windows only (CRLF) |
-| 126 | `infrastructure/launchers/run-cli.sh` | 10 | Linux/Git Bash (LF, executable) |
-| 127 | `infrastructure/launchers/run-web.bat` | 10 | Windows only (CRLF) |
-| 128 | `infrastructure/launchers/run-web.sh` | 10 | Linux/Git Bash (LF, executable) |
+| 82 | `frontend/resources/templates/layout.html` | 33 | Common |
+| 83 | `frontend/resources/templates/plain.html` | 1 | Common |
+| 84 | `frontend/resources/templates/sources.html` | 22 | Common |
+| 85 | `frontend/resources/templates/validate.html` | 18 | Common |
+| 86 | `frontend/resources/templates/wizard.html` | 3 | Common |
+| 87 | `backend/src/main/java/com/example/casc/Main.java` | 20 | Common |
+| 88 | `backend/src/main/java/com/example/casc/web/CliRun.java` | 117 | Common |
+| 89 | `backend/src/main/java/com/example/casc/web/Html.java` | 24 | Common |
+| 90 | `backend/src/main/java/com/example/casc/web/ResultStore.java` | 44 | Common |
+| 91 | `backend/src/main/java/com/example/casc/web/Templates.java` | 57 | Common |
+| 92 | `backend/src/main/java/com/example/casc/web/ToolPages.java` | 621 | Common |
+| 93 | `backend/src/main/java/com/example/casc/web/WebServer.java` | 949 | Common |
+| 94 | `backend/src/main/java/com/example/casc/web/WebSupport.java` | 16 | Common |
+| 95 | `backend/src/main/java/com/example/casc/web/Wizard.java` | 1202 | Common |
+| 96 | `backend/src/main/java/com/example/casc/cli/Cli.java` | 1246 | Common |
+| 97 | `backend/src/test/java/com/example/casc/TestKit.java` | 107 | Common |
+| 98 | `backend/src/test/java/com/example/casc/TestServer.java` | 94 | Common |
+| 99 | `backend/src/test/java/com/example/casc/AccessAudit.java` | 177 | Common |
+| 100 | `backend/src/test/java/com/example/casc/AccessTests.java` | 50 | Common |
+| 101 | `backend/src/test/java/com/example/casc/AppTests.java` | 232 | Common |
+| 102 | `backend/src/test/java/com/example/casc/DomainTests.java` | 85 | Common |
+| 103 | `backend/src/test/java/com/example/casc/FuzzTests.java` | 138 | Common |
+| 104 | `backend/src/test/java/com/example/casc/IngestAppTests.java` | 406 | Common |
+| 105 | `backend/src/test/java/com/example/casc/OutputTests.java` | 107 | Common |
+| 106 | `backend/src/test/java/com/example/casc/SplitLoaderRunner.java` | 44 | Common |
+| 107 | `backend/src/test/java/com/example/casc/TestRunner.java` | 68 | Common |
+| 108 | `backend/src/test/java/com/example/casc/ToolTests.java` | 412 | Common |
+| 109 | `backend/src/test/java/com/example/casc/WebToolsTests.java` | 173 | Common |
+| 110 | `backend/src/test/java/com/example/casc/ValidatorTests.java` | 122 | Common |
+| 111 | `backend/src/test/java/com/example/casc/WizardWebTests.java` | 498 | Common |
+| 112 | `backend/src/test/java/com/example/casc/ingest/IngestTests.java` | 467 | Common |
+| 113 | `backend/src/test/java/com/example/casc/ingest/OpenApiTests.java` | 143 | Common |
+| 114 | `backend/src/test/java/com/example/casc/net/NetTests.java` | 242 | Common |
+| 115 | `backend/src/test/java/com/example/casc/wizard/WizardTests.java` | 308 | Common |
+| 116 | `.github/workflows/ci.yml` | 64 | Common |
+| 117 | `infrastructure/README.md` | 66 | Common |
+| 118 | `infrastructure/ci/README.md` | 24 | Common |
+| 119 | `infrastructure/ci/build-without-gradle.ps1` | 93 | Windows (PowerShell) |
+| 120 | `infrastructure/ci/build-without-gradle.sh` | 105 | Linux/Git Bash (LF, executable) |
+| 121 | `infrastructure/ci/expected-manifest.sha256` | 1 | Common |
+| 122 | `infrastructure/ci/verify.ps1` | 46 | Windows (PowerShell) |
+| 123 | `infrastructure/ci/verify.sh` | 36 | Linux/Git Bash (LF, executable) |
+| 124 | `infrastructure/integrations/claude/casc-manifest-generator/SKILL.md` | 49 | Common |
+| 125 | `infrastructure/integrations/copilot/copilot-instructions.md` | 19 | Common |
+| 126 | `infrastructure/integrations/copilot/instructions/casc-manifests.instructions.md` | 11 | Common |
+| 127 | `infrastructure/integrations/examples/generate_casc_manifest.request.json` | 103 | Common |
+| 128 | `infrastructure/integrations/examples/ingest_sources.request.json` | 9 | Common |
+| 129 | `infrastructure/integrations/examples/validate_manifest_payload.request.json` | 30 | Common |
+| 130 | `infrastructure/launchers/run-cli.bat` | 10 | Windows only (CRLF) |
+| 131 | `infrastructure/launchers/run-cli.sh` | 10 | Linux/Git Bash (LF, executable) |
+| 132 | `infrastructure/launchers/run-web.bat` | 10 | Windows only (CRLF) |
+| 133 | `infrastructure/launchers/run-web.sh` | 10 | Linux/Git Bash (LF, executable) |
 
 Handwritten files are the ones above. Generated or output, not typed: `gradlew`, `gradlew.bat`, `gradle/wrapper/*`, `build/`, `.gradle/`, and `infrastructure/ci/expected-manifest.sha256`
 (record it after everything works with the `ingest` command shown in `infrastructure/ci/verify.sh`). `docs/` and `README.md` are optional for the build. The four sample sources under
@@ -166,7 +171,7 @@ Handwritten files are the ones above. Generated or output, not typed: `gradlew`,
 
 ## Typing method
 1. Type one file at a time, in the order above, in chunks of 30-60 lines (chunk markers are yours: stop at a closed block). Do not type line numbers. Do not compile until a file is complete.
-2. Checkpoints A, B and C are a clean compile (`javac -d out -encoding UTF-8 <files>` or `gradlew compileJava`) that prints nothing. D: run the tests; expect `125 passed` (124 passed and 1 skipped without a UTF-8 locale).
+2. Checkpoints A, B and C are a clean compile (`javac -d out -encoding UTF-8 <files>` or `gradlew compileJava`) that prints nothing. D: run the tests; expect `180 passed` and 1 skipped without a UTF-8 locale (181 tests in all).
 3. Common typing mistakes: a missing `}` closing a `switch` or class; `->` typed as `-` `>`; curly quotes instead of straight quotes;
    `{{` `}}` in HTML templates must stay exactly as written; a `.sh` file saved with CRLF endings; the Unicode escapes `\u2192` and `\u2013` in `TextStrategy` typed literally;
    HTML in `Wizard.java` and `WebServer.java` is built from many short strings, so check each quote and `+`; JSON request and sample files must be valid JSON (the tests parse them); records, pattern matching and text blocks need the JDK 21 compiler.

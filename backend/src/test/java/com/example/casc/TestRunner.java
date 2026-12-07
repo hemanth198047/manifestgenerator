@@ -16,6 +16,7 @@ public final class TestRunner {
         com.example.casc.wizard.WizardTests.register();
         IngestAppTests.register();
         WizardWebTests.register();
+        WebToolsTests.register();
         ToolTests.register();
         SkillFileTests.register();
         SkillFileTests.registerSync();

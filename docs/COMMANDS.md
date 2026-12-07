@@ -192,8 +192,26 @@ Fourteen tools: `list_files`, `read_file`, `capabilities`, `explain_finding`, `v
 ## web
 `casc-generator web [--bind ADDR] [--port N] [--max-body-bytes N] [--allow-clipboard] [--url-allow HOST ...] [--url-allow-http] [--url-timeout S] [--url-max-bytes N]`
 
-Starts the six-step wizard at `http://127.0.0.1:8080/wizard` (defaults from `CASC_BIND` and `CASC_PORT`). There is no authentication: keep it on the loopback address.
+Starts the web UI at `http://127.0.0.1:8080/` (defaults from `CASC_BIND` and `CASC_PORT`): the six-step wizard at `/wizard` and a page for every other command. There is no authentication: keep it on the loopback address.
 `--allow-clipboard` adds a copy button to the export step. Launchers: `infrastructure/launchers/run-web.sh` and `run-web.bat`. Stop with Ctrl+C. Port in use: exit 3.
+
+### Every command has a web page
+The pages below run the real command in-process on a private temporary folder (see D-075), so a result in the browser is the same as on the command line. Pasted text replaces `--input` files; downloads replace `--output` files.
+
+| Command | Web page |
+|---------|----------|
+| `ingest` (read sources, draft a manifest) | `/sources` (quick draft), `/wizard` steps 1 to 4 |
+| `ingest` (dataset manifests per table) | `/datasets` (ZIP of per-table files and an optional combined file), `/wizard/6` |
+| `combine` | `/datasets`, section "Combine dataset manifests" |
+| `validate`, `export` | `/validate`, `/wizard/5` |
+| `explain` | `/explain` (all codes, `?code=CODE` for one) |
+| `json` (all eleven operations) | `/json` |
+| `compare` | `/compare` (inline HTML report, JSON report) |
+| `tools`, `tool` | `/tools`, and `POST /api/tool/NAME` |
+| `capabilities`, `version`, `help` | `/about` |
+| `mcp` | no page: it is a stdio server that GitHub Copilot starts (`docs/AGENT.md`) |
+
+Limits: the page forms take text, not file paths; values that start with `-` are refused so a value can never act as another option; results stay available for download for 30 minutes (100 at most) and are kept in memory only.
 
 ## capabilities, version and help
 - `casc-generator capabilities [--json]` lists every capability as AVAILABLE or UNAVAILABLE with a detail line (optional adapters, formats).

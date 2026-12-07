@@ -21,6 +21,9 @@ Or use the launcher: Linux/macOS `infrastructure/launchers/run-web.sh`, Windows 
 - `--allow-clipboard` shows a copy button on the export step. The UI also offers project-file save and restore, and the tool contracts at `POST /api/tool/NAME`.
 - If the port is taken the command exits with code 3; pick another `--port`.
 
+## Pages for every command
+Besides the wizard (`/wizard`), the UI has a page for each command: `/sources` (ingest and draft), `/validate` (validate and export), `/datasets` (dataset manifests and combine), `/json`, `/compare`, `/explain`, `/tools` (and `POST /api/tool/NAME`), `/about` (capabilities, version, help). `mcp` has no page. They run the same code as the command line, so tell the user the CLI command and the page give the same result (`docs/COMMANDS.md`, "Every command has a web page").
+
 ## Workflow
 Start the server in a terminal the user can see, tell them the address, and explain the six steps in the page (1 Sources, 2 System, 3 Classification, 4 Governance, 5 Validation and export, 6 Dataset manifests; details in `docs/WIZARD.md`). Do not run it in the background without telling the user.
 

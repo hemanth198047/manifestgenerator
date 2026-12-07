@@ -82,6 +82,7 @@ public final class WebServer implements AutoCloseable {
     private final CapabilityService capabilities = new CapabilityService();
     private final DraftPipeline pipeline;
     private final Wizard wizard;
+    private final ToolPages tools;
     private final boolean loopbackOnly;
 
     private static final class BodyTooLarge extends Exception {
@@ -99,7 +100,7 @@ public final class WebServer implements AutoCloseable {
             t.setDaemon(true);
             return t;
         });
-        this.wizard = new Wizard(new WebSupport() {
+        WebSupport support = new WebSupport() {
             @Override
             public String readBody(HttpExchange x) throws Exception {
                 return WebServer.this.readBody(x);
@@ -119,8 +120,10 @@ public final class WebServer implements AutoCloseable {
             public void text(HttpExchange x, int status, String body) throws IOException {
                 WebServer.this.text(x, status, body);
             }
-        }, new SessionStore(200, 2L * 60 * 60 * 1000, System::currentTimeMillis), new WizardService(pipeline), pipeline,
+        };
+        this.wizard = new Wizard(support, new SessionStore(200, 2L * 60 * 60 * 1000, System::currentTimeMillis), new WizardService(pipeline), pipeline,
                 config.allowClipboard());
+        this.tools = new ToolPages(support);
         server.setExecutor(pool);
         server.createContext("/", this::handle);
     }
@@ -169,6 +172,9 @@ public final class WebServer implements AutoCloseable {
         }
         if (path.equals("/wizard") || path.startsWith("/wizard/")) {
             wizard.handle(x, path);
+            return;
+        }
+        if (tools.handle(x, path)) {
             return;
         }
         if (path.startsWith("/api/tool/")) {
@@ -928,7 +934,9 @@ public final class WebServer implements AutoCloseable {
         h.set("Content-Type", type);
         h.set("Cache-Control", "no-store");
         h.set("X-Content-Type-Options", "nosniff");
-        h.set("Content-Security-Policy", "default-src 'self'");
+        if (!h.containsKey("Content-Security-Policy")) {
+            h.set("Content-Security-Policy", "default-src 'self'");
+        }
         if (body.length == 0) {
             x.sendResponseHeaders(status, -1);
             return;

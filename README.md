@@ -25,7 +25,7 @@ Requires an approved JDK 21 and Gradle (Groovy DSL). No repositories are configu
 ```
 gradle wrapper                      # once, with your approved Gradle (Windows: gradle.bat wrapper)
 ./gradlew jar unitTests             # Windows: gradlew.bat jar unitTests
-java -jar build/libs/casc-generator.jar web            # http://127.0.0.1:8080/
+java -jar build/libs/casc-generator.jar web            # http://127.0.0.1:8080/ (wizard and a page for every CLI command except mcp)
 java -jar build/libs/casc-generator.jar validate --input manifest.json
 java -jar build/libs/casc-generator.jar export --input manifest.json --output out.yaml --format yaml
 java -jar build/libs/casc-generator.jar ingest --input-files ./specs --db-name TRADE_DB --default-schema trade --output ./manifest.json
