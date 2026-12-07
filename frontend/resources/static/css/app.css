@@ -69,3 +69,8 @@ svg.trace-bar { width: 100%; max-width: 14rem; height: 0.9rem; vertical-align: m
 .f-none { fill: var(--c-none); }
 table.trace-grid td { min-width: 7rem; }
 table.trace-grid code { font-size: 0.7rem; }
+:root { --c-base: #7b3fb3; --c-base-bg: #efe4f8; }
+@media (prefers-color-scheme: dark) { :root { --c-base: #c9a0f0; --c-base-bg: #32224a; } }
+.chip.o-base { color: var(--c-base); background: var(--c-base-bg); }
+td.o-base { background: var(--c-base-bg); }
+.f-base { fill: var(--c-base); }

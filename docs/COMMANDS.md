@@ -64,6 +64,7 @@ Prints tables, columns, terms, interface candidates and findings.
 | `--map FIELD=HEADER` | Name a dictionary column; FIELD is `table`, `column`, `description`, `type` or `schema` (repeatable) |
 | `--sheet NAME\|NUMBER` | Spreadsheet sheet (POI adapter) |
 | `--url URL`, `--url-allow HOST`, `--url-allow-http`, `--url-timeout S`, `--url-max-bytes N` | URL sources: blocked unless the host is allowed; https only unless `--url-allow-http` |
+| `--baseline FILE` | Start from an earlier manifest (see `docs/UPDATING.md`): with sources, its decisions are carried to the tables, columns, interfaces and fields that still exist; with no sources, the earlier manifest is the structure. New and removed items are listed. Cannot be combined with `--json` or `--bundle-output`. Exit code 1 when the earlier manifest cannot be read |
 | `--overwrite` | Replace an existing output file |
 
 Draft manifest: add `--db-name NAME --output FILE` and optionally `--db-type TYPE`, `--default-schema S` (needed for sources without a schema, such as CSV), `--format json|yaml`,
@@ -200,7 +201,7 @@ The pages below run the real command in-process on a private temporary folder (s
 
 | Command | Web page |
 |---------|----------|
-| `ingest` (read sources, draft a manifest) | `/sources` (quick draft), `/wizard` steps 1 to 4 |
+| `ingest` (read sources, draft a manifest) | `/sources` (quick draft), `/wizard` steps 1 to 4 (`--baseline` is the "Start from an earlier manifest" box in step 1) |
 | `ingest` (dataset manifests per table) | `/datasets` (ZIP of per-table files and an optional combined file), `/wizard/6` |
 | `combine` | `/datasets`, section "Combine dataset manifests" |
 | `validate`, `export` | `/validate`, `/wizard/5` |

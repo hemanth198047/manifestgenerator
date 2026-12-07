@@ -26,6 +26,7 @@ Besides the wizard (`/wizard`), the UI has a page for each command: `/sources` (
 
 ## Showing where values come from
 When the user asks whether the metadata is right or how it was combined, point them to `/wizard/trace` ("How the manifest was built"): per value S (source file and line), Y (their decision) or not set, with the manifest path, plus what was left out and why. It shows origin, not correctness.
+When the user wants to build on an earlier manifest, use wizard step 1 "Start from an earlier manifest" (command line: `ingest --baseline FILE`): sources give the structure, the old manifest gives decisions (matched by name, carried once, differences listed, marked B on the trace page); with no sources the old manifest is the structure. Stored procedures and triggers found in SQL are only scanned (tables read, written, called), never run; they become transformations when ticked in step 4. Details: `docs/UPDATING.md`.
 
 ## Workflow
 Start the server in a terminal the user can see, tell them the address, and explain the six steps in the page (1 Sources, 2 System, 3 Classification, 4 Governance, 5 Validation and export, 6 Dataset manifests; details in `docs/WIZARD.md`). Do not run it in the background without telling the user.

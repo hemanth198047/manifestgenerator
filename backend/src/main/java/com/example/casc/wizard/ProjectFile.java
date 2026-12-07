@@ -25,7 +25,7 @@ public final class ProjectFile {
 
     public static final int VERSION = 1;
     private static final Set<String> TOP = Set.of("projectVersion", "profile", "sources", "options", "system", "services",
-            "assets", "elements", "columns", "fields", "entities", "transformations", "acknowledged", "datasets");
+            "assets", "elements", "columns", "fields", "entities", "transformations", "acknowledged", "datasets", "baseline", "carried");
 
     // ------------------------------------------------------------------ write
 
@@ -84,6 +84,10 @@ public final class ProjectFile {
             return o;
         }));
         t.put("acknowledged", new ArrayList<Object>(st.acknowledged));
+        if (!st.baselineText.isBlank()) {
+            t.put("baseline", map("name", st.baselineName, "text", st.baselineText));
+            t.put("carried", new ArrayList<Object>(st.carried));
+        }
         WizardState.Datasets d = st.datasets;
         Map<String, Object> ds = map("database", d.database, "schema", d.schema, "domain", d.domain, "boundary", d.boundary);
         ds.put("includeUpstream", d.includeUpstream);
@@ -252,6 +256,12 @@ public final class ProjectFile {
             st.transformations.add(x);
         }
         st.acknowledged.addAll(strs(root.get("acknowledged"), "$.acknowledged"));
+        if (root.get("baseline") != null) {
+            Map<String, Object> bm = obj(root.get("baseline"), "$.baseline");
+            st.baselineName = str(bm, "name", "$.baseline");
+            st.baselineText = str(bm, "text", "$.baseline");
+            st.carried.addAll(strs(root.get("carried"), "$.carried"));
+        }
         if (root.get("datasets") != null) {
             Map<String, Object> m = obj(root.get("datasets"), "$.datasets");
             WizardState.Datasets d = st.datasets;

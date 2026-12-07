@@ -42,9 +42,20 @@ Dialect handling is limited to tokenizing and batch separators: `[bracket]` iden
 Names have up to three parts (database.schema.table); case is kept as written.
 
 Reported, not applied: other ALTER actions, DROP, TRUNCATE, RENAME, CREATE TABLE AS/LIKE (table recorded without columns), external tables.
-Reported, not analysed: INSERT, UPDATE, DELETE, MERGE, SELECT, CALL and similar DML (no lineage is inferred from them).
-Skipped quietly (INFO): GRANT, indexes, sequences, functions, transactions. Column options such as DEFAULT, REFERENCES, CHECK, IDENTITY and UNIQUE/FOREIGN KEY/CHECK constraints are
+Reported, not analysed: INSERT, UPDATE, DELETE, MERGE, SELECT, CALL and similar DML outside a procedure (no lineage is inferred from them).
+Skipped quietly (INFO): GRANT, indexes, sequences, transactions. Procedures, functions, triggers and packages are scanned (next section). Column options such as DEFAULT, REFERENCES, CHECK, IDENTITY and UNIQUE/FOREIGN KEY/CHECK constraints are
 not extracted. Oracle `q'[...]'` literals are not understood. Analysing general DML or complex queries needs an approved SQL parser (for example JSqlParser).
+
+## Stored procedures, functions, triggers and packages (scanned, never run)
+Flow: SQL file, then split into statements (aware of `BEGIN`/`END`/`CASE` depth, `$$` bodies, `GO`, a lone `/` and `DELIMITER`), then each `CREATE [OR REPLACE] PROCEDURE|FUNCTION|TRIGGER|PACKAGE [BODY]`
+is scanned as one unit, then it is listed (CLI `ingest`, `/sources`, wizard step 4), and only when you tick it in wizard step 4 does it become a **transformation** of the manifest.
+- Found by scanning the code, table level only: **reads** (`FROM`, `JOIN`, `USING`), **writes** (`INSERT`, `UPDATE`, `DELETE`, `MERGE`, `TRUNCATE`, `CREATE TABLE`), **calls** (`CALL`, `EXEC`), and the table a trigger is `ON`.
+  Common table expressions, aliases, temporary tables and `FROM` inside `EXTRACT`/`TRIM`/`SUBSTRING` are not reported as tables.
+- Dynamic SQL (`EXECUTE IMMEDIATE`, `EXEC(...)`, `sp_executesql`, `PREPARE`) is not followed: the procedure is flagged `SQL_PROCEDURE_DYNAMIC` and the lists may be incomplete.
+- No columns, no data flow between columns, no control flow: a procedure is never executed or interpreted. Names are as written; a name with more than three parts is reported as `SQL_PROCEDURE_UNREADABLE`.
+- A transformation in the CasC model links **system data elements**, not tables. So the reads, writes and calls go into the transformation's description, and you add the source and target elements yourself in step 4.
+- Findings: `SQL_PROCEDURE_SCANNED` (INFO), `SQL_PROCEDURE_DYNAMIC`, `SQL_PROCEDURE_UNREADABLE` (WARNING). `casc-generator explain CODE` explains each one.
+- Limits: checked with Oracle, SQL Server, PostgreSQL and MySQL style samples in the tests only (Db2, Teradata, Snowflake and Sybase procedures are not tested); other dialect details and very unusual layouts can be mis-split. Check the lists.
 
 ## OpenAPI and Swagger JSON
 A `.json` source must be OpenAPI 3.x or Swagger 2.0 (top-level `openapi` or `swagger`); other JSON is rejected with a reason. Directory scans include a `.json`
@@ -85,6 +96,7 @@ data entities (API structures stay candidates), table type, PII, attestations, s
 The draft is validated like any manifest and carries one UNRESOLVED_DECISION warning.
 
 ## Commands
+Starting from an earlier manifest (`--baseline FILE`) is described in `docs/UPDATING.md`.
 ```
 casc-generator ingest --input-files ./specs --root ./specs                      # inspect only
 casc-generator ingest --input-files ./specs --db-name TRADE_DB --db-type Oracle --default-schema trade --output ./manifest.json

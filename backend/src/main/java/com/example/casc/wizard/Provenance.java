@@ -20,7 +20,7 @@ import java.util.Map;
 public final class Provenance {
     private Provenance() {}
 
-    public enum Origin { SOURCE, YOU, NOT_SET }
+    public enum Origin { SOURCE, BASELINE, YOU, NOT_SET }
 
     /** One value of the manifest. {@code overrides} is true when the user's text replaced a description read from a source. */
     public record Cell(String field, Origin origin, String value, String detail, boolean overrides, boolean optional) {}
@@ -49,9 +49,9 @@ public final class Provenance {
     /** Counts for the flow picture. */
     public record Flow(int sources, int sourcesFailed, int tablesRead, int columnsRead, int interfacesRead, int fieldsRead, int terms, int notes,
                        int tablesWritten, int columnsWritten, int interfacesWritten, int fieldsWritten,
-                       int fromSource, int fromYou, int notSet, int overrides) {}
+                       int fromSource, int fromBaseline, int fromYou, int notSet, int overrides) {}
 
-    public record Report(Flow flow, List<Group> tables, List<Group> interfaces, List<Left> left, List<String> notes) {}
+    public record Report(Flow flow, List<Group> tables, List<Group> interfaces, List<Left> left, List<String> notes, Baseline.Report baseline) {}
 
     private static final int SHOW = 70;
 
@@ -112,7 +112,21 @@ public final class Provenance {
         return out;
     }
 
+    /** Marks the cells whose value is exactly what the old manifest had as coming from it, not from a fresh decision. */
+    private static List<Cell> fromOld(List<Cell> cells, WizardState.Gov now, WizardState.Gov old, String name) {
+        if (old == null) {
+            return cells;
+        }
+        List<Cell> out = new ArrayList<>();
+        for (Cell c : cells) {
+            out.add(c.origin() == Origin.YOU && Baseline.sameDecision(now, old, c.field())
+                    ? new Cell(c.field(), Origin.BASELINE, c.value(), "carried from your previous manifest " + name + " and unchanged", c.overrides(), c.optional()) : c);
+        }
+        return out;
+    }
+
     public static Report build(WizardState st) {
+        Baseline.Parsed bp = st.baselineText.isBlank() ? null : Baseline.parse(st.baselineText, st.baselineName);
         RawMetadataBundle b = st.bundle;
         List<Left> left = new ArrayList<>();
         List<String> notes = new ArrayList<>();
@@ -120,7 +134,7 @@ public final class Provenance {
             left.add(new Left("Source " + f.name(), "could not be read, so nothing from it is in the manifest"));
         }
         if (b == null) {
-            return new Report(new Flow(st.sources.size(), st.failedSources.size(), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), List.of(), List.of(), left, notes);
+            return new Report(new Flow(st.sources.size(), st.failedSources.size(), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), List.of(), List.of(), left, notes, st.baselineReport);
         }
         int tablesRead = 0;
         int columnsRead = 0;
@@ -153,17 +167,21 @@ public final class Provenance {
                 List<Cell> own = new ArrayList<>();
                 own.add(new Cell("physicalName", Origin.SOURCE, t.name(), "read from " + t.source() + ", " + t.location(), false, false));
                 own.add(fromSource("description", t.description(), t.source(), t.location(), true));
-                own.add(new Cell("targetTableType", a == null || a.tableType == null ? Origin.NOT_SET : Origin.YOU,
-                        a == null || a.tableType == null ? "" : a.tableType.label(), a == null || a.tableType == null ? "" : "chosen in step 3", false, false));
+                boolean typeSet = a != null && a.tableType != null;
+                boolean typeOld = typeSet && a.tableType == Baseline.oldTableType(bp, t.schema(), t.name());
+                own.add(new Cell("targetTableType", !typeSet ? Origin.NOT_SET : typeOld ? Origin.BASELINE : Origin.YOU,
+                        !typeSet ? "" : a.tableType.label(), !typeSet ? "" : typeOld ? "carried from your previous manifest " + st.baselineName + " and unchanged" : "chosen in step 3", false, false));
                 List<Row> rows = new ArrayList<>();
                 int ci = 0;
                 for (RawColumn c : t.columns()) {
                     WizardState.Gov g = st.columns.get(AssetKeys.column(key, c.name()));
                     List<Cell> cells = new ArrayList<>();
                     cells.add(new Cell("physicalName", Origin.SOURCE, c.name(), "read from " + t.source() + ", " + c.location(), false, false));
-                    cells.add(description(g, c.description(), t.source(), c.location()));
-                    cells.addAll(governance(g, b));
-                    cells.add(decided("sourcedFromColumns", g == null ? "" : g.lineageJson, "entered in step 4 (passed through unverified)", true));
+                    List<Cell> gov = new ArrayList<>();
+                    gov.add(description(g, c.description(), t.source(), c.location()));
+                    gov.addAll(governance(g, b));
+                    gov.add(decided("sourcedFromColumns", g == null ? "" : g.lineageJson, "entered in step 4 (passed through unverified)", true));
+                    cells.addAll(fromOld(gov, g, Baseline.oldColumnDecisions(bp, t.schema(), t.name(), c.name(), c.description()), st.baselineName));
                     rows.add(new Row(c.name(), tp + ".columns[" + ci + "]", cells));
                     ci++;
                     columnsWritten++;
@@ -195,7 +213,9 @@ public final class Provenance {
             String ip = "interfaces[" + ii + "]";
             List<Cell> own = new ArrayList<>();
             own.add(new Cell("name", Origin.SOURCE, ri.name(), "read from " + ri.source() + ", " + ri.location(), false, false));
-            own.add(new Cell("type", Origin.YOU, a.direction.label(), "chosen in step 3", false, false));
+            boolean dirOld = a.direction == Baseline.oldDirection(bp, ri.name());
+            own.add(new Cell("type", dirOld ? Origin.BASELINE : Origin.YOU, a.direction.label(),
+                    dirOld ? "carried from your previous manifest " + st.baselineName + " and unchanged" : "chosen in step 3", false, false));
             List<Row> rows = new ArrayList<>();
             int ei = 0;
             for (RawField f : ri.fields()) {
@@ -210,8 +230,10 @@ public final class Provenance {
                 WizardState.Gov g = st.fields.get(AssetKeys.column(key, f.path()));
                 List<Cell> cells = new ArrayList<>();
                 cells.add(new Cell("physicalName", Origin.SOURCE, f.path(), "read from " + ri.source() + ", " + ri.location(), false, false));
-                cells.add(description(g, f.description(), ri.source(), ri.location()));
-                cells.addAll(governance(g, b));
+                List<Cell> gov = new ArrayList<>();
+                gov.add(description(g, f.description(), ri.source(), ri.location()));
+                gov.addAll(governance(g, b));
+                cells.addAll(fromOld(gov, g, Baseline.oldFieldDecisions(bp, ri.name(), f.path(), f.description()), st.baselineName));
                 rows.add(new Row(f.path(), ip + ".interfaceDataElements[" + ei + "]", cells));
                 ei++;
                 fieldsWritten++;
@@ -231,6 +253,7 @@ public final class Provenance {
         notes.add("System EON ID and system name are kept for your reference and are never written into the manifest.");
         notes.add("Dataset manifests (step 6) are separate files and are not part of this manifest.");
         int fs = 0;
+        int fb = 0;
         int fy = 0;
         int fn = 0;
         int ov = 0;
@@ -238,6 +261,7 @@ public final class Provenance {
         all.addAll(interfaces);
         for (Group g : all) {
             fs += g.count(Origin.SOURCE);
+            fb += g.count(Origin.BASELINE);
             fy += g.count(Origin.YOU);
             fn += g.count(Origin.NOT_SET);
             for (Row r : g.rows()) {
@@ -247,7 +271,7 @@ public final class Provenance {
             }
         }
         Flow flow = new Flow(st.sources.size(), st.failedSources.size(), tablesRead, columnsRead, interfacesRead, fieldsRead, b.terms().size(), b.notes().size(),
-                tables.size(), columnsWritten, interfaces.size(), fieldsWritten, fs, fy, fn, ov);
-        return new Report(flow, tables, interfaces, left, notes);
+                tables.size(), columnsWritten, interfaces.size(), fieldsWritten, fs, fb, fy, fn, ov);
+        return new Report(flow, tables, interfaces, left, notes, st.baselineReport);
     }
 }

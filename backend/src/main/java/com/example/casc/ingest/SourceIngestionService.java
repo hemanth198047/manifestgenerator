@@ -231,6 +231,6 @@ public final class SourceIngestionService {
         }
         List<Finding> all = new ArrayList<>(m.findings());
         all.addAll(extra);
-        return new RawMetadataBundle(m.sources(), m.tables(), m.terms(), m.notes(), m.lineage(), m.interfaces(), m.structures(), all);
+        return new RawMetadataBundle(m.sources(), m.tables(), m.terms(), m.notes(), m.lineage(), m.interfaces(), m.structures(), m.procedures(), all);
     }
 }

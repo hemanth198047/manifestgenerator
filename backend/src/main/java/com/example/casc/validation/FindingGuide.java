@@ -489,6 +489,30 @@ public final class FindingGuide {
           "A statement is outside the supported SQL subset and was not applied.",
           "Check it against the supported subset in the ingestion guide, or provide a data dictionary instead.",
           "docs/INGESTION.md");
+        e("BASELINE_LENIENT_READ", "Old manifest read leniently",
+          "The old manifest you started from is not strictly valid JSON (for example a trailing or missing comma). It was read anyway, ignoring only those comma mistakes. Your old file was not changed.",
+          "Fix the syntax in the old manifest if you plan to keep using it.",
+          "docs/UPDATING.md");
+        e("BASELINE_UNREADABLE", "Old manifest could not be read",
+          "The old manifest is not a readable JSON object, so nothing was carried over from it.",
+          "Fix the JSON syntax and load it again. Check that you loaded a manifest and not a dataset list.",
+          "docs/UPDATING.md");
+        e("BASELINE_FIELD_NOT_CARRIED", "Part of the old manifest was not carried over",
+          "The old manifest contains a field or value that this tool's manifest model does not support or could not map (the message names it). That part is not copied into the new manifest.",
+          "Check whether the new manifest needs it, and add it by hand to the exported file if so.",
+          "docs/UPDATING.md");
+        e("SQL_PROCEDURE_SCANNED", "Stored procedure, function or trigger scanned",
+          "A procedure, function, trigger or package was found. Its code was not run and not fully parsed: the body was scanned for the tables it reads (FROM, JOIN, USING), writes (INSERT, UPDATE, DELETE, MERGE, TRUNCATE, CREATE TABLE) and calls (CALL, EXEC). The result is a table-level hint.",
+          "Review the lists. In wizard step 4 you can add the procedure as a transformation; nothing is written to the manifest without that decision.",
+          "docs/INGESTION.md");
+        e("SQL_PROCEDURE_DYNAMIC", "Procedure builds SQL at run time",
+          "The procedure runs statements that it builds as text (EXECUTE IMMEDIATE, EXEC(...), sp_executesql or PREPARE), so the tables it reads or writes cannot be listed completely.",
+          "Check the procedure by hand and add any missing tables to the transformation description.",
+          "docs/INGESTION.md");
+        e("SQL_PROCEDURE_UNREADABLE", "Procedure header not readable",
+          "The name after CREATE PROCEDURE, FUNCTION, TRIGGER or PACKAGE could not be read, so the procedure was not listed.",
+          "Check that the name has at most three parts (database.schema.name).",
+          "docs/INGESTION.md");
         e("SQL_SKIPPED", "SQL statements skipped",
           "Statements that do not define structure (for example INSERT) were skipped.",
           "None needed.",

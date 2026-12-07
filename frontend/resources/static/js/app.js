@@ -99,6 +99,19 @@ document.addEventListener('DOMContentLoaded', function () {
       navigator.clipboard.writeText(preview.textContent).then(function () { copy.textContent = 'Copied'; });
     });
   }
+  var baselineFile = document.getElementById('baselineFile');
+  var baselineText = document.getElementById('baselineText');
+  if (baselineFile && baselineText) {
+    baselineFile.addEventListener('change', function () {
+      var f = baselineFile.files[0];
+      if (!f) { return; }
+      var name = document.getElementById('baselineName');
+      if (name) { name.value = f.name; }
+      var reader = new FileReader();
+      reader.onload = function () { baselineText.value = reader.result; };
+      reader.readAsText(f, 'UTF-8');
+    });
+  }
   var projectFile = document.getElementById('projectFile');
   var projectText = document.getElementById('projectText');
   if (projectFile && projectText) {

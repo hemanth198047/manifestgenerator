@@ -10,10 +10,12 @@ public final class TestRunner {
         OutputTests.register();
         AppTests.register();
         com.example.casc.ingest.IngestTests.register();
+        com.example.casc.ingest.SqlProcedureTests.register();
         com.example.casc.ingest.DatasetManifestTests.register();
         com.example.casc.net.NetTests.register();
         com.example.casc.ingest.OpenApiTests.register();
         com.example.casc.wizard.WizardTests.register();
+        com.example.casc.wizard.BaselineTests.register();
         IngestAppTests.register();
         WizardWebTests.register();
         WebToolsTests.register();

@@ -33,7 +33,8 @@ public final class WizardService {
         List<SourceInput> all = new ArrayList<>(st.sources);
         all.addAll(st.failedSources);
         IngestOptions options = IngestOptions.fromMap(st.options);
-        st.bundle = pipeline.ingest(all, options);
+        Baseline.Parsed old = all.isEmpty() && !st.baselineText.isBlank() ? Baseline.parse(st.baselineText, st.baselineName) : null;
+        st.bundle = old != null && old.manifest() != null ? Baseline.structure(old.manifest(), st.baselineName) : pipeline.ingest(all, options);
         Set<String> live = new HashSet<>();
         for (RawTable t : st.bundle.tables()) {
             live.add(AssetKeys.table(t));
@@ -57,6 +58,7 @@ public final class WizardService {
                 }
             }
         }
+        st.baselineReport = Baseline.apply(st);
         return dropped;
     }
 
@@ -71,6 +73,38 @@ public final class WizardService {
         List<Reconciler.Decision> decisions = Reconciler.decisions(st, st.bundle, a.manifest());
         ExportResult r = export.export(new ReadResult(a.manifest(), a.findings()), Reconciler.open(decisions, st), format);
         return new Review(a, decisions, r);
+    }
+
+    /** A manifest made from sources and/or an earlier manifest without the wizard pages (command line). */
+    public record Updated(WizardState state, Review review) {}
+
+    /**
+     * Builds a draft from the sources and an earlier manifest: the structure comes from the sources (or from the old manifest when there are
+     * none) and the old manifest supplies the decisions. The state is returned so the comparison can be printed.
+     */
+    public Updated updateFromBaseline(List<SourceInput> sources, java.util.Map<String, String> options, String databaseName,
+                                      com.example.casc.domain.Enums.DatabaseType databaseType, String defaultSchema,
+                                      com.example.casc.domain.Enums.InterfaceType direction, String baselineName, String baselineText,
+                                      String format) throws CapabilityUnavailableException {
+        WizardState st = new WizardState();
+        st.sources.addAll(sources);
+        st.options.putAll(options);
+        st.system.databaseLogicalName = databaseName == null ? "" : databaseName;
+        st.system.databaseType = databaseType;
+        st.system.defaultSchema = defaultSchema == null ? "" : defaultSchema;
+        st.baselineName = baselineName;
+        st.baselineText = baselineText;
+        ingest(st);
+        if (direction != null) {
+            for (RawInterface ri : st.bundle.interfaces()) {
+                WizardState.Asset a = st.asset(AssetKeys.iface(ri));
+                if (a.direction == null) {
+                    a.direction = direction;
+                }
+            }
+        }
+        generateKeys(st);
+        return new Updated(st, review(st, format));
     }
 
     /** Fills in missing system keys for services, elements, interfaces, entities and transformations. Returns how many were set. */

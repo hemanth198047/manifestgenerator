@@ -38,6 +38,10 @@ On `/wizard/6` (step 6, reached with "Continue to step 6" at the end of step 5) 
 Missing values are reported as warnings, never guessed. Download a ZIP with one file per table, one combined manifest, or a single file. The settings are saved in project files (`datasets`).
 These files are outside the CasC manifest model, so validating one with `validate` shows the expected `UNKNOWN_FIELD` warning.
 
+## Starting from an earlier manifest, and stored procedures
+- **Step 1** has a box "Start from an earlier manifest". Decisions of the old manifest are carried to what still exists in the new sources (or the old manifest is the structure when there are no sources). New and removed items are listed in step 1 and on the trace page. Flow and limits: `docs/UPDATING.md`.
+- **Step 4** lists the stored procedures, functions and triggers found in your SQL (scanned, never run). Tick the ones that belong in the manifest; each becomes a transformation whose description holds what the scan found. You add the source and target elements yourself.
+
 ## Select all and defaults (step 4)
 - **Select all:** the suggested elements and the structure candidates each have a "Select all" box. Ticking rows one by one still works; unticking one row clears Select all. Without JavaScript the Select all box applies to every row.
 - **Defaults (opt-in):** for users who do not want to type each decision. They fill only EMPTY entries and never change what was typed or chosen. The defaults are: description = the description found in the source; logical element = the element whose name equals the suggested name for the column (if it was defined); sensitive data = **No**, except where the name resembles sensitive data (hints), which stays open for review.

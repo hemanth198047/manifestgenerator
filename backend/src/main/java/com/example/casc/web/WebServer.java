@@ -644,6 +644,17 @@ public final class WebServer implements AutoCloseable {
                 h.append("</details>");
             }
         }
+        if (!b.procedures().isEmpty()) {
+            h.append("<h3>Stored procedures, functions and triggers (").append(b.procedures().size())
+                    .append(") &ndash; scanned, never run; the tables are hints for review</h3><table><thead><tr><th>Name</th><th>Kind</th><th>Reads</th><th>Writes</th><th>Calls</th><th>Location</th></tr></thead><tbody>");
+            for (RawMetadataBundle.RawProcedure p : b.procedures()) {
+                h.append("<tr><td>").append(Html.esc(com.example.casc.wizard.Procedures.name(p))).append(p.dynamicSql() ? " <span class=\"hint\">builds SQL at run time</span>" : "")
+                        .append("</td><td>").append(Html.esc(p.kind().toLowerCase(java.util.Locale.ROOT))).append("</td><td>").append(Html.esc(String.join(", ", p.reads())))
+                        .append("</td><td>").append(Html.esc(String.join(", ", p.writes()))).append("</td><td>").append(Html.esc(String.join(", ", p.calls())))
+                        .append("</td><td>").append(Html.esc(p.source() + ", " + p.location())).append("</td></tr>");
+            }
+            h.append("</tbody></table><p class=\"muted\">Add them as transformations in the wizard (step 4).</p>");
+        }
         if (!b.structures().isEmpty()) {
             h.append("<h3>Structure candidates (").append(b.structures().size()).append(") &ndash; not relational tables</h3>");
             for (RawMetadataBundle.RawStructure st : b.structures()) {

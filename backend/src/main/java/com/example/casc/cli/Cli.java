@@ -168,7 +168,7 @@ public final class Cli {
                             "--mode", "--max-rows", "--sheet", "--map", "--db-name", "--db-type", "--default-schema", "--format",
                             "--output", "--bundle-output", "--interface-direction", "--url", "--url-allow", "--url-timeout",
                             "--url-max-bytes", "--manifest-input", "--sql-input", "--table-metadata", "--column-metadata", "--dataset-output", "--database-name", "--schema-name", "--table-list", "--domain", "--boundary", "--table-descriptions",
-                            "--combine-output", "--combine-count", "--combine-tables"),
+                            "--combine-output", "--combine-count", "--combine-tables", "--baseline"),
                             Set.of("--no-header", "--overwrite", "--json", "--url-allow-http", "--no-upstream", "--combined-only")), out, err);
                 case "json":
                     return jsonCommand(args, out, err);
@@ -221,6 +221,8 @@ public final class Cli {
         p.println("         [--mode auto|data|dictionary] [--max-rows N] [--map table|column|description|type|schema=HEADER] [--overwrite]");
         p.println("         [--interface-direction SOURCING|DISTRIBUTION]   draft OpenAPI operations as interfaces");
         p.println("         [--db-name NAME --output FILE [--db-type TYPE] [--default-schema S] [--format json|yaml]]  write a draft manifest");
+        p.println("         [--baseline FILE]   start from an earlier manifest: with sources, its decisions are carried to what still exists;");
+        p.println("         without sources, the earlier manifest is the structure. New and removed tables, columns and interfaces are listed.");
         p.println("Dataset manifests (one per table)");
         p.println("  ingest --manifest-input FILE --table-metadata FILE --dataset-output DIR [--overwrite]   tables from a manifest JSON");
         p.println("  ingest --sql-input FILE [--sql-input FILE ...] [--default-schema S] [--dialect D] --table-metadata FILE --dataset-output DIR [--overwrite]");
@@ -985,6 +987,59 @@ public final class Cli {
         }
     }
 
+    /** ingest --baseline FILE: sources give the structure (or the earlier manifest does, with no sources) and the earlier manifest gives the decisions. */
+    private static int ingestWithBaseline(Opts o, String baselineFile, List<SourceInput> sources, Map<String, String> optionMap, String dbName,
+                                          DatabaseType dbType, InterfaceType direction, String output, PrintStream out, PrintStream err) throws UsageException {
+        SourceInput old;
+        try {
+            old = readSource(baselineFile);
+        } catch (IOException e) {
+            err.println("Error: " + e.getMessage());
+            return IO;
+        }
+        com.example.casc.wizard.WizardService.Updated u;
+        try {
+            u = new com.example.casc.wizard.WizardService(new DraftPipeline()).updateFromBaseline(sources, optionMap, dbName, dbType,
+                    o.get("--default-schema", null), direction, baselineFile, old.text(), o.get("--format", "json"));
+        } catch (CapabilityUnavailableException e) {
+            throw new UsageException(e.getMessage());
+        }
+        com.example.casc.wizard.Baseline.Report r = u.state().baselineReport;
+        for (RawMetadataBundle.SourceInfo s : u.state().bundle.sources()) {
+            out.println(s.status() + " " + s.name() + " (" + s.format() + "): " + s.detail());
+        }
+        if (sources.isEmpty()) {
+            out.println("No sources given: the structure comes from the earlier manifest " + baselineFile + ".");
+        }
+        for (String line : com.example.casc.wizard.Baseline.lines(r)) {
+            out.println(line);
+        }
+        printReport(new ValidationReport(r.findings()), out);
+        if (r.findings().stream().anyMatch(f -> f.severity() == com.example.casc.validation.Severity.ERROR)) {
+            err.println("The earlier manifest could not be read; no draft was written.");
+            return INVALID;
+        }
+        if (output == null) {
+            out.println("Nothing written; add --output FILE to write the new draft.");
+            return OK;
+        }
+        com.example.casc.app.ExportResult ex = u.review().result();
+        if (!ex.exportable()) {
+            printReport(ex.report(), err);
+            err.println("The draft has validation errors; nothing was written. Fix the sources or the conflicts above.");
+            return INVALID;
+        }
+        try {
+            writeAtomically(Path.of(output), ex.content(), o.flags().contains("--overwrite"));
+        } catch (IOException e) {
+            err.println("Error: " + e.getMessage());
+            return IO;
+        }
+        printReport(ex.report(), out);
+        out.println("Wrote UNREVIEWED draft " + ex.format() + " manifest to " + Path.of(output).toAbsolutePath() + " (decisions carried from " + baselineFile + "; review the differences listed above)");
+        return OK;
+    }
+
     private static int ingest(Opts o, PrintStream out, PrintStream err) throws UsageException {
         if (o.get("--manifest-input", null) != null || !o.all("--sql-input").isEmpty() || o.get("--table-metadata", null) != null
                 || o.get("--column-metadata", null) != null || o.get("--table-list", null) != null || o.get("--table-descriptions", null) != null || o.get("--database-name", null) != null || o.get("--schema-name", null) != null || o.get("--dataset-output", null) != null) {
@@ -992,8 +1047,9 @@ public final class Cli {
         }
         List<String> paths = o.all("--input-files");
         List<String> urls = o.all("--url");
-        if (paths.isEmpty() && urls.isEmpty()) {
-            throw new UsageException("--input-files PATH or --url URL is required (repeat the options for several sources).");
+        String baselineFile = o.get("--baseline", null);
+        if (paths.isEmpty() && urls.isEmpty() && baselineFile == null) {
+            throw new UsageException("--input-files PATH or --url URL is required (repeat the options for several sources), or --baseline FILE to start from an earlier manifest.");
         }
         Map<String, String> m = new LinkedHashMap<>();
         for (String[] pair : new String[][] {{"--dialect", "dialect"}, {"--delimiter", "delimiter"}, {"--header-row", "headerRow"},
@@ -1047,6 +1103,12 @@ public final class Cli {
             sources.addAll(files.inputs());
         }
         sources.addAll(pipeline.fetch(urls));
+        if (baselineFile != null) {
+            if (o.flags().contains("--json") || o.get("--bundle-output", null) != null) {
+                throw new UsageException("--baseline cannot be combined with --json or --bundle-output; it compares the sources with the earlier manifest and can write the new draft with --output.");
+            }
+            return ingestWithBaseline(o, baselineFile, sources, m, dbName, dbType, direction, output, out, err);
+        }
         RawMetadataBundle bundle = pipeline.ingest(sources, options);
         try {
             if (o.get("--bundle-output", null) != null) {
@@ -1064,7 +1126,14 @@ public final class Cli {
             }
             out.println("Found " + bundle.tables().size() + " table(s)/view(s), " + bundle.interfaces().size()
                     + " interface candidate(s), " + bundle.structures().size() + " structure candidate(s), "
-                    + bundle.terms().size() + " candidate term(s).");
+                    + bundle.terms().size() + " candidate term(s)"
+                    + (bundle.procedures().isEmpty() ? "" : ", " + bundle.procedures().size() + " stored procedure(s)/function(s)/trigger(s)") + ".");
+            for (RawMetadataBundle.RawProcedure p : bundle.procedures()) {
+                out.println("  " + p.kind().toLowerCase(java.util.Locale.ROOT) + " " + (p.schema() == null ? "" : p.schema() + ".") + p.name() + ": reads "
+                        + (p.reads().isEmpty() ? "-" : String.join(", ", p.reads())) + "; writes " + (p.writes().isEmpty() ? "-" : String.join(", ", p.writes()))
+                        + (p.calls().isEmpty() ? "" : "; calls " + String.join(", ", p.calls())) + (p.dynamicSql() ? "; builds SQL at run time" : "")
+                        + " (" + p.source() + ", " + p.location() + ")");
+            }
             printReport(new ValidationReport(bundle.findings()), out);
         }
         if (DraftPipeline.hasErrors(bundle)) {

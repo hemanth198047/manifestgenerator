@@ -13,7 +13,7 @@ import java.util.Map;
  */
 public record RawMetadataBundle(List<SourceInfo> sources, List<RawTable> tables, List<RawTerm> terms,
                                 List<RawNote> notes, List<LineageHint> lineage, List<RawInterface> interfaces,
-                                List<RawStructure> structures, List<Finding> findings) {
+                                List<RawStructure> structures, List<RawProcedure> procedures, List<Finding> findings) {
 
     /** status: INGESTED, UNAVAILABLE or REJECTED. */
     public record SourceInfo(String name, String format, String status, String detail) {}
@@ -44,6 +44,14 @@ public record RawMetadataBundle(List<SourceInfo> sources, List<RawTable> tables,
     /** A candidate data structure (for example an API schema). Not a relational table. */
     public record RawStructure(String name, String description, List<RawField> fields, String source, String location) {}
 
+    /**
+     * A stored procedure, function, trigger or package found in SQL. reads and writes are table names found by scanning the body
+     * (the code is never run); dynamicSql is true when the body builds statements at run time, so the lists may be incomplete.
+     * kind: PROCEDURE, FUNCTION, TRIGGER or PACKAGE. It is a candidate transformation: it is never written without the user's decision.
+     */
+    public record RawProcedure(String schema, String name, String kind, String description, List<String> reads, List<String> writes,
+                               List<String> calls, boolean dynamicSql, String source, String location) {}
+
     public static RawMetadataBundle merge(List<RawMetadataBundle> parts) {
         Builder b = new Builder();
         for (RawMetadataBundle p : parts) {
@@ -54,6 +62,7 @@ public record RawMetadataBundle(List<SourceInfo> sources, List<RawTable> tables,
             b.lineage.addAll(p.lineage);
             b.interfaces.addAll(p.interfaces);
             b.structures.addAll(p.structures);
+            b.procedures.addAll(p.procedures);
             b.findings.addAll(p.findings);
         }
         return b.build();
@@ -137,6 +146,22 @@ public record RawMetadataBundle(List<SourceInfo> sources, List<RawTable> tables,
             o.put("fields", map(x.fields(), RawMetadataBundle::fieldTree));
             return o;
         }));
+        if (!procedures.isEmpty()) {
+            t.put("procedures", map(procedures, x -> {
+                Map<String, Object> o = new LinkedHashMap<>();
+                o.put("name", x.name());
+                put(o, "schema", x.schema());
+                o.put("kind", x.kind());
+                put(o, "description", x.description());
+                o.put("reads", new ArrayList<Object>(x.reads()));
+                o.put("writes", new ArrayList<Object>(x.writes()));
+                o.put("calls", new ArrayList<Object>(x.calls()));
+                o.put("dynamicSql", x.dynamicSql());
+                o.put("source", x.source());
+                o.put("location", x.location());
+                return o;
+            }));
+        }
         t.put("findings", map(findings, Finding::toTree));
         return t;
     }
@@ -173,6 +198,7 @@ public record RawMetadataBundle(List<SourceInfo> sources, List<RawTable> tables,
         final List<LineageHint> lineage = new ArrayList<>();
         final List<RawInterface> interfaces = new ArrayList<>();
         final List<RawStructure> structures = new ArrayList<>();
+        final List<RawProcedure> procedures = new ArrayList<>();
         final List<Finding> findings = new ArrayList<>();
 
         public Builder source(String name, String format, String status, String detail) {
@@ -210,6 +236,11 @@ public record RawMetadataBundle(List<SourceInfo> sources, List<RawTable> tables,
             return this;
         }
 
+        public Builder procedure(RawProcedure p) {
+            procedures.add(p);
+            return this;
+        }
+
         public Builder findingRaw(Finding f) {
             findings.add(f);
             return this;
@@ -241,7 +272,7 @@ public record RawMetadataBundle(List<SourceInfo> sources, List<RawTable> tables,
         public RawMetadataBundle build() {
             return new RawMetadataBundle(List.copyOf(sources), List.copyOf(tables), List.copyOf(terms),
                     List.copyOf(notes), List.copyOf(lineage), List.copyOf(interfaces), List.copyOf(structures),
-                    List.copyOf(findings));
+                    List.copyOf(procedures), List.copyOf(findings));
         }
     }
 }

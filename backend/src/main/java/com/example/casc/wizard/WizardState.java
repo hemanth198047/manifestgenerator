@@ -101,6 +101,12 @@ public final class WizardState {
     public final List<Transform> transformations = new ArrayList<>();
     public final Set<String> acknowledged = new LinkedHashSet<>();
     public final Datasets datasets = new Datasets();
+    /** An earlier manifest used as a starting point (text and display name), and the assets whose decisions were already carried from it. */
+    public String baselineName = "";
+    public String baselineText = "";
+    public final Set<String> carried = new LinkedHashSet<>();
+    /** Derived by WizardService.ingest; not saved. */
+    public Baseline.Report baselineReport = Baseline.Report.none();
 
     /** Settings for the dataset manifests (one per table). Blank database/schema use the defaults a2 and dbo. */
     public static final class Datasets {
@@ -169,6 +175,11 @@ public final class WizardState {
         datasets.tables.clear();
         datasets.tables.putAll(o.datasets.tables);
         bundle = o.bundle;
+        baselineName = o.baselineName;
+        baselineText = o.baselineText;
+        carried.clear();
+        carried.addAll(o.carried);
+        baselineReport = o.baselineReport;
     }
 
     public Asset asset(String key) {

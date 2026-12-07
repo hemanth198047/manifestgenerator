@@ -14,15 +14,15 @@ import java.util.Set;
 public final class IngestTests {
     private IngestTests() {}
 
-    static RawMetadataBundle run(String name, String text, IngestOptions o) {
+    public static RawMetadataBundle run(String name, String text, IngestOptions o) {
         return SourceIngestionService.baseline().ingest(List.of(SourceInput.of(name, text)), o);
     }
 
-    static RawMetadataBundle run(String name, String text) {
+    public static RawMetadataBundle run(String name, String text) {
         return run(name, text, IngestOptions.defaults());
     }
 
-    static IngestOptions opts(String... kv) {
+    public static IngestOptions opts(String... kv) {
         Map<String, String> m = new LinkedHashMap<>();
         for (int i = 0; i < kv.length; i += 2) {
             m.put(kv[i], kv[i + 1]);
@@ -34,7 +34,7 @@ public final class IngestTests {
         return b.findings().stream().anyMatch(f -> f.code().equals(code));
     }
 
-    static void expect(RawMetadataBundle b, String code) {
+    public static void expect(RawMetadataBundle b, String code) {
         yes(has(b, code), "expected finding " + code + " but got " + b.findings().stream().map(Finding::code).toList());
     }
 
@@ -301,7 +301,8 @@ public final class IngestTests {
             RawMetadataBundle pg = sql("postgresql", "CREATE FUNCTION f() RETURNS int AS $$ BEGIN RETURN 1; END; $$ LANGUAGE plpgsql;\nCREATE TABLE public.t (a int[], b text);\n");
             eq(1, pg.tables().size());
             eq("int[]", col(table(pg, "t"), "a").dataType());
-            expect(pg, "SQL_SKIPPED");
+            expect(pg, "SQL_PROCEDURE_SCANNED");
+            eq(1, pg.procedures().size());
         });
 
         test("sql: syntax problems are contained to the statement or file", () -> {

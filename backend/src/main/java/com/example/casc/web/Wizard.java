@@ -293,6 +293,14 @@ final class Wizard {
         }
         b.append("<p><input type=\"file\" id=\"sourceFiles\" multiple accept=\".sql,.ddl,.csv,.tsv,.txt,.md,.markdown,.json,.xlsx,.xlsm,.xls,.docx,.pdf,.html,.htm\">"
                 + " <button type=\"button\" id=\"loadSampleSources\">Load samples</button></p>");
+        b.append("<fieldset><legend>Start from an existing manifest (optional)</legend><p class=\"muted\">Load an earlier manifest to update it. "
+                + "With new sources above, their structure is used and the old decisions (classification, elements, sensitivity, services, entities) are filled in where names match; "
+                + "what is new or gone is listed. With no sources above, the old manifest itself is edited. Your old file is never changed. Details: docs/UPDATING.md.</p>");
+        if (!st.baselineText.isBlank()) {
+            b.append("<p><strong>Loaded:</strong> ").append(h(st.baselineName)).append(" &middot; <label>").append(box("baselineClear", "on", false)).append(" Remove it</label></p>");
+        }
+        b.append("<p><input type=\"file\" id=\"baselineFile\" accept=\".json\"> <label>Name <input type=\"text\" name=\"baselineName\" id=\"baselineName\" value=\"\" size=\"24\" placeholder=\"previous-manifest.json\"></label></p>"
+                + "<p><textarea id=\"baselineText\" name=\"baselineText\" rows=\"4\" spellcheck=\"false\" placeholder=\"Paste the old manifest JSON here\"></textarea></p></fieldset>");
         b.append("<fieldset><legend>Options</legend>").append(WebServer.optionControls(st.options)).append("<br>");
         for (String field : MAP_FIELDS) {
             b.append("<label>Dictionary header for ").append(field).append(" <input type=\"text\" name=\"map.").append(field)
@@ -300,6 +308,7 @@ final class Wizard {
         }
         b.append("</fieldset><p><button type=\"submit\">Save and inspect</button> <button type=\"submit\" name=\"next\" value=\"/wizard/2\">Save and continue to step 2</button></p></form>");
         if (st.bundle != null) {
+            b.append(TracePage.baselineHtml(st.baselineReport));
             b.append(WebServer.bundleHtml(st.bundle, List.of(), st.options, false));
             b.append("<p><a class=\"button\" href=\"/wizard/2\">Continue to step 2</a></p>");
         }
@@ -345,6 +354,16 @@ final class Wizard {
         st.failedSources.addAll(failed);
         st.options.clear();
         st.options.putAll(opts);
+        String oldText = first.getOrDefault("baselineText", "");
+        if (f.containsKey("baselineClear")) {
+            st.baselineText = "";
+            st.baselineName = "";
+            st.carried.clear();
+        } else if (!oldText.isBlank()) {
+            st.baselineText = oldText;
+            st.baselineName = first.getOrDefault("baselineName", "").isBlank() ? "previous-manifest.json" : first.get("baselineName").trim();
+            st.carried.clear();
+        }
         int dropped = svc.ingest(st);
         flash(st, "Sources saved and inspected." + (dropped > 0 ? " " + dropped + " decision(s) were dropped because their source changed." : ""), false);
         saved(x, st, "/wizard/1");
@@ -621,7 +640,25 @@ final class Wizard {
             }
         }
 
-        b.append("<h2>Transformations</h2><table><thead><tr><th>Name</th><th>Description</th><th>Source elements</th><th>Target elements</th><th>System key</th><th>Delete</th></tr></thead><tbody>");
+        List<com.example.casc.ingest.RawMetadataBundle.RawProcedure> procs = com.example.casc.wizard.Procedures.open(st);
+        b.append("<h2>Transformations</h2>");
+        if (!procs.isEmpty()) {
+            b.append("<details open><summary><strong>").append(procs.size()).append(" stored procedure(s), function(s) or trigger(s) found in your SQL</strong></summary>"
+                    + "<p class=\"muted\">They were scanned, never run. The tables they read and write are hints found in the code. Tick the ones that belong in the manifest as a transformation "
+                    + "(the hints go into its description; you add source and target <em>elements</em> below yourself, because they are data elements, not tables).</p><ul>");
+            for (int i = 0; i < procs.size(); i++) {
+                var p = procs.get(i);
+                b.append("<li><label>").append(box("pr" + i, "on", false)).append(" <code>").append(h(com.example.casc.wizard.Procedures.name(p))).append("</code></label> ")
+                        .append("<span class=\"muted\">").append(h(p.kind().toLowerCase(java.util.Locale.ROOT))).append(", ").append(h(p.source())).append(", ").append(h(p.location()))
+                        .append("</span><br>Reads: ").append(h(p.reads().isEmpty() ? "(none found)" : String.join(", ", p.reads())))
+                        .append(" &middot; Writes: ").append(h(p.writes().isEmpty() ? "(none found)" : String.join(", ", p.writes())))
+                        .append(p.calls().isEmpty() ? "" : " &middot; Calls: " + h(String.join(", ", p.calls())))
+                        .append(p.dynamicSql() ? " <span class=\"hint\">builds SQL at run time: the lists may be incomplete</span>" : "")
+                        .append("<input type=\"hidden\" name=\"prn").append(i).append("\" value=\"").append(h(com.example.casc.wizard.Procedures.name(p))).append("\"></li>");
+            }
+            b.append("</ul><input type=\"hidden\" name=\"npr\" value=\"").append(procs.size()).append("\"></details>");
+        }
+        b.append("<table><thead><tr><th>Name</th><th>Description</th><th>Source elements</th><th>Target elements</th><th>System key</th><th>Delete</th></tr></thead><tbody>");
         int nx = st.transformations.size() + 2;
         for (int i = 0; i < nx; i++) {
             WizardState.Transform t = i < st.transformations.size() ? st.transformations.get(i) : new WizardState.Transform();
@@ -795,6 +832,24 @@ final class Wizard {
         st.elements.addAll(els);
         st.entities.clear();
         st.entities.addAll(ents);
+        int npr = intOf(first(f, "npr"), 0, 5000);
+        if (npr > 0 && st.bundle != null) {
+            List<com.example.casc.ingest.RawMetadataBundle.RawProcedure> offered = new ArrayList<>(st.bundle.procedures());
+            for (int i = 0; i < npr; i++) {
+                String pname = first(f, "prn" + i);
+                if (!f.containsKey("pr" + i) || pname.isBlank()) {
+                    continue;
+                }
+                for (var p : offered) {
+                    if (com.example.casc.wizard.Procedures.name(p).equals(pname) && xs.stream().noneMatch(t -> t.name.equalsIgnoreCase(pname))) {
+                        WizardState.Transform t = new WizardState.Transform();
+                        t.name = pname;
+                        t.description = com.example.casc.wizard.Procedures.description(p);
+                        xs.add(t);
+                    }
+                }
+            }
+        }
         st.transformations.clear();
         st.transformations.addAll(xs);
         if (first(f, "bulk").equals("defaults")) {

@@ -130,6 +130,7 @@ public final class SqlStrategy implements SourceIngestionStrategy {
         int line;
         int unsupported;
         int ignoredConstraints;
+        int procedures;
 
         Ctx(String source, Builder out) {
             this.source = source;
@@ -321,12 +322,12 @@ public final class SqlStrategy implements SourceIngestionStrategy {
                 views++;
             }
         }
-        if (b.tableCount() == 0) {
+        if (b.tableCount() == 0 && x.procedures == 0) {
             b.warn("SQL_NOTHING_EXTRACTED", in.name(), "No CREATE TABLE or CREATE VIEW statements were found.",
                     "Provide DDL, or a data dictionary as CSV.");
         }
         b.source(in.name(), "sql", "INGESTED", "dialect " + dialect + ": " + statements.size() + " statement(s), "
-                + (b.tableCount() - views) + " table(s), " + views + " view(s), " + x.unsupported + " unsupported");
+                + (b.tableCount() - views) + " table(s), " + views + " view(s), " + (x.procedures > 0 ? x.procedures + " procedure(s), " : "") + x.unsupported + " unsupported");
         return b.build();
     }
 
@@ -334,33 +335,65 @@ public final class SqlStrategy implements SourceIngestionStrategy {
         String[] lines = text.replace("\r\n", "\n").replace('\r', '\n').split("\n", -1);
         boolean go = dialect.equals("auto") || dialect.equals("sqlserver") || dialect.equals("sybase");
         boolean slash = dialect.equals("auto") || dialect.equals("oracle");
+        String delimiter = ";";
+        String hard = String.valueOf(SqlProcedures.HARD);
         for (int i = 0; i < lines.length; i++) {
             String t = lines[i].trim();
-            if ((go && t.equalsIgnoreCase("GO")) || (slash && t.equals("/"))) {
-                lines[i] = ";";
+            if (t.regionMatches(true, 0, "DELIMITER ", 0, 10)) {
+                delimiter = t.substring(10).trim();
+                if (delimiter.isEmpty()) {
+                    delimiter = ";";
+                }
+                lines[i] = "";
+            } else if (!delimiter.equals(";") && lines[i].contains(delimiter)) {
+                lines[i] = lines[i].replace(delimiter, hard);
+            } else if ((go && t.equalsIgnoreCase("GO")) || (slash && t.equals("/"))) {
+                lines[i] = hard;
             }
         }
         return String.join("\n", lines);
+    }
+
+    private static boolean hard(Token t) {
+        return t.type() == Type.SYMBOL && t.text().length() == 1 && t.text().charAt(0) == SqlProcedures.HARD;
     }
 
     private static List<List<Token>> statements(List<Token> tokens) {
         List<List<Token>> out = new ArrayList<>();
         List<Token> cur = new ArrayList<>();
         int depth = 0;
-        for (Token t : tokens) {
-            if (t.isSymbol('(')) {
-                depth++;
-            } else if (t.isSymbol(')')) {
-                depth = Math.max(0, depth - 1);
+        int i = 0;
+        while (i < tokens.size()) {
+            Token t = tokens.get(i);
+            if (cur.isEmpty() && t.isWord("CREATE") && SqlProcedures.starts(tokens, i)) {
+                int e = SqlProcedures.end(tokens, i);
+                out.add(new ArrayList<>(tokens.subList(i, e)));
+                i = e + 1;
+                depth = 0;
+                continue;
             }
-            if (depth == 0 && t.isSymbol(';')) {
+            if (hard(t)) {
                 if (!cur.isEmpty()) {
                     out.add(cur);
                 }
                 cur = new ArrayList<>();
+                depth = 0;
             } else {
-                cur.add(t);
+                if (t.isSymbol('(')) {
+                    depth++;
+                } else if (t.isSymbol(')')) {
+                    depth = Math.max(0, depth - 1);
+                }
+                if (depth == 0 && t.isSymbol(';')) {
+                    if (!cur.isEmpty()) {
+                        out.add(cur);
+                    }
+                    cur = new ArrayList<>();
+                } else {
+                    cur.add(t);
+                }
             }
+            i++;
         }
         if (!cur.isEmpty()) {
             out.add(cur);
@@ -377,7 +410,9 @@ public final class SqlStrategy implements SourceIngestionStrategy {
             return;
         }
         String w = up(first);
-        if (w.equals("CREATE")) {
+        if (w.equals("CREATE") && SqlProcedures.starts(c.t, 0)) {
+            procedure(c, x);
+        } else if (w.equals("CREATE")) {
             c.next();
             create(c, x);
         } else if (w.equals("ALTER")) {
@@ -397,6 +432,26 @@ public final class SqlStrategy implements SourceIngestionStrategy {
             x.out.info("SQL_SKIPPED", x.loc(), w + " statement skipped (does not define structure).", "None needed.");
         } else {
             x.unsupported("Statement type " + w + " is not recognised and was not analysed.", "Provide DDL in the supported subset.");
+        }
+    }
+
+    private void procedure(Cur c, Ctx x) {
+        RawMetadataBundle.RawProcedure p = SqlProcedures.analyze(c.t, x.source, "line " + x.line);
+        c.p = c.t.size();
+        if (p == null) {
+            x.out.warn("SQL_PROCEDURE_UNREADABLE", x.loc(), "A stored procedure, function or trigger header could not be read; its tables were not listed.",
+                    "Check the name after CREATE PROCEDURE (at most three parts).");
+            return;
+        }
+        x.out.procedure(p);
+        x.procedures++;
+        x.out.info("SQL_PROCEDURE_SCANNED", x.loc(), p.kind().toLowerCase(Locale.ROOT) + " " + (p.schema() == null ? "" : p.schema() + ".") + p.name() + " scanned, not run: reads "
+                + p.reads().size() + " table(s), writes " + p.writes().size() + (p.calls().isEmpty() ? "" : ", calls " + String.join(", ", p.calls())) + ".",
+                "These are table-level hints for review. Add the procedure as a transformation in wizard step 4 if it belongs in the manifest.");
+        if (p.dynamicSql()) {
+            x.out.warn("SQL_PROCEDURE_DYNAMIC", x.loc(), (p.schema() == null ? "" : p.schema() + ".") + p.name()
+                    + " builds SQL statements at run time (EXECUTE IMMEDIATE, EXEC(...) or sp_executesql). The tables it uses cannot be listed completely.",
+                    "Check the procedure by hand and list any missing tables in the transformation description.");
         }
     }
 

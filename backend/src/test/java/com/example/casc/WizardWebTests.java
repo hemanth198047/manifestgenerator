@@ -109,6 +109,37 @@ final class WizardWebTests {
     }
 
     static void register() {
+        test("wizard: stored procedures are offered in step 4, become transformations only when ticked, and an old manifest is carried from step 1", () -> {
+            try (WebServer server = server()) {
+                Browser b = new Browser("http://127.0.0.1:" + server.port());
+                String csrf = b.csrf("/wizard/1");
+                String ddl = "CREATE TABLE trade.orders (id INT, qty INT);\nCREATE TABLE trade.summary (id INT);\n"
+                        + "CREATE PROCEDURE trade.load_summary() BEGIN INSERT INTO trade.summary SELECT id FROM trade.orders; END;\n";
+                contains(b.post("/wizard/1", csrf, "name", "s.sql", "text", ddl, "hasHeader", "true", "dialect", "auto", "delimiter", "auto", "mode", "auto").body(),
+                        "Sources saved and inspected");
+                String p4 = b.get("/wizard/4").body();
+                contains(p4, "1 stored procedure(s), function(s) or trigger(s) found");
+                contains(p4, "Reads: trade.orders");
+                contains(p4, "Writes: trade.summary");
+                yes(!p4.contains("name=\"xn0\" value=\"trade.load_summary\""), "not a transformation before it is ticked");
+                HttpResponse<String> r = b.post("/wizard/4", csrf, "ne", "0", "npr", "1", "pr0", "on", "prn0", "trade.load_summary");
+                contains(r.body(), "Governance definitions saved");
+                contains(b.get("/wizard/4").body(), "trade.load_summary");
+                yes(!b.get("/wizard/4").body().contains("found in your SQL"), "a ticked procedure is no longer offered");
+                // an old manifest: pasted in step 1, shown on the trace page
+                String old = "{\"logicalServices\":[{\"name\":\"TradeService\",\"isDeployedOnPrem\":true}],\"databases\":[]}";
+                HttpResponse<String> s1 = b.post("/wizard/1", csrf, "name", "s.sql", "text", ddl, "hasHeader", "true", "dialect", "auto", "delimiter", "auto",
+                        "mode", "auto", "baselineName", "old.json", "baselineText", old);
+                contains(s1.body(), "old.json");
+                contains(b.get("/wizard/2").body(), "TradeService");
+                String trace = b.get("/wizard/trace").body();
+                contains(trace, "old.json");
+                yes(!trace.contains(" style=\""), "no inline styles");
+                contains(b.post("/wizard/1", csrf, "name", "s.sql", "text", ddl, "hasHeader", "true", "baselineClear", "on").body(), "Sources saved and inspected");
+                yes(!b.get("/wizard/trace").body().contains("Earlier manifest"), "removed again");
+            }
+        });
+
         test("wizard: Save and continue saves first and then moves on; an invalid target is ignored; errors keep you on the page", () -> {
             try (WebServer server = server()) {
                 Browser b = new Browser("http://127.0.0.1:" + server.port());

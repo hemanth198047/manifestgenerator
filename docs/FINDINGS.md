@@ -944,6 +944,54 @@ This file is generated from `FindingGuide.java`; a test fails if they differ.
 - **How to fix it:** Check it against the supported subset in the ingestion guide, or provide a data dictionary instead.
 - **Where to look:** docs/INGESTION.md
 
+## BASELINE_LENIENT_READ
+
+**Old manifest read leniently**
+
+- **What it means:** The old manifest you started from is not strictly valid JSON (for example a trailing or missing comma). It was read anyway, ignoring only those comma mistakes. Your old file was not changed.
+- **How to fix it:** Fix the syntax in the old manifest if you plan to keep using it.
+- **Where to look:** docs/UPDATING.md
+
+## BASELINE_UNREADABLE
+
+**Old manifest could not be read**
+
+- **What it means:** The old manifest is not a readable JSON object, so nothing was carried over from it.
+- **How to fix it:** Fix the JSON syntax and load it again. Check that you loaded a manifest and not a dataset list.
+- **Where to look:** docs/UPDATING.md
+
+## BASELINE_FIELD_NOT_CARRIED
+
+**Part of the old manifest was not carried over**
+
+- **What it means:** The old manifest contains a field or value that this tool's manifest model does not support or could not map (the message names it). That part is not copied into the new manifest.
+- **How to fix it:** Check whether the new manifest needs it, and add it by hand to the exported file if so.
+- **Where to look:** docs/UPDATING.md
+
+## SQL_PROCEDURE_SCANNED
+
+**Stored procedure, function or trigger scanned**
+
+- **What it means:** A procedure, function, trigger or package was found. Its code was not run and not fully parsed: the body was scanned for the tables it reads (FROM, JOIN, USING), writes (INSERT, UPDATE, DELETE, MERGE, TRUNCATE, CREATE TABLE) and calls (CALL, EXEC). The result is a table-level hint.
+- **How to fix it:** Review the lists. In wizard step 4 you can add the procedure as a transformation; nothing is written to the manifest without that decision.
+- **Where to look:** docs/INGESTION.md
+
+## SQL_PROCEDURE_DYNAMIC
+
+**Procedure builds SQL at run time**
+
+- **What it means:** The procedure runs statements that it builds as text (EXECUTE IMMEDIATE, EXEC(...), sp_executesql or PREPARE), so the tables it reads or writes cannot be listed completely.
+- **How to fix it:** Check the procedure by hand and add any missing tables to the transformation description.
+- **Where to look:** docs/INGESTION.md
+
+## SQL_PROCEDURE_UNREADABLE
+
+**Procedure header not readable**
+
+- **What it means:** The name after CREATE PROCEDURE, FUNCTION, TRIGGER or PACKAGE could not be read, so the procedure was not listed.
+- **How to fix it:** Check that the name has at most three parts (database.schema.name).
+- **Where to look:** docs/INGESTION.md
+
 ## SQL_SKIPPED
 
 **SQL statements skipped**

@@ -1,0 +1,55 @@
+# Updating a manifest from an earlier one, and stored procedures
+
+Two questions this page answers, with the flow of each:
+1. Can an **old manifest** be the starting point of a new one? Yes (wizard step 1, or `ingest --baseline FILE`).
+2. Are **stored procedures** handled? Yes, as scanned hints that become transformations only when you choose them (wizard step 4).
+
+Validation stays LOCAL and provisional: nothing here is checked against the official CasC schema or FDC.
+
+## 1. Starting from an earlier manifest
+
+### What it does
+The sources (SQL, CSV, OpenAPI ...) say **what exists now**. The old manifest says **what was decided before**. The tool puts the two together:
+- **With new sources:** the structure (tables, columns, interfaces, fields) comes from the sources. The old manifest only supplies decisions, and only for things that still exist.
+- **Without sources:** the old manifest itself is the structure. Use this to re-validate, edit and re-export a manifest you made earlier.
+
+Nothing in your old file is changed. The new manifest is a new draft, still UNREVIEWED.
+
+### Flow (wizard)
+1. **Step 1:** in "Start from an earlier manifest" choose the file (or paste the JSON) and save. Add your current sources, or leave them out.
+2. The tool reads the old manifest. Strictly valid JSON is read as is; a manifest with only comma mistakes is read with a warning (`BASELINE_LENIENT_READ`); anything else gives `BASELINE_UNREADABLE` and nothing is carried.
+3. Matching is **by name only**, case-insensitively: `schema.table`, `schema.table.column`, interface name, field path. A renamed table or column is seen as one removed and one new.
+4. For each matched table, column, interface and field, the old decision is copied **only where you have not decided anything yet**: table type, interface direction, system keys, services, description, system data element, sensitive-data attestation, PII, data subject categories, lineage. Top-level items (logical services, system data elements, data entities, transformations, the database name and type) are added when not already present.
+5. Carrying happens **once per table or interface**. If you later change or clear a decision, it is not put back when you save step 1 again. Removing the old manifest and adding it again carries again.
+6. **Steps 2 to 5** work as usual on top of the carried decisions. Step 5 validates the result.
+7. **Trace page** (`/wizard/trace`): values that are still exactly the old manifest's are marked **B** (from the earlier manifest), values you changed are **Y**, values from sources are **S**. The page lists what is new and what was removed.
+
+### Flow (command line)
+```
+casc-generator ingest --input-files schema.sql --baseline old-manifest.json --output new-manifest.json
+casc-generator ingest --baseline old-manifest.json --output new-manifest.json     (no sources: the old manifest is the structure)
+```
+It prints the comparison (matched tables, carried decisions, new and removed tables, columns, interfaces and fields), the validation report, and writes the draft when there are no errors. Without `--output` it only prints the comparison. `--db-name`, `--db-type`, `--default-schema`, `--interface-direction` and `--format` work as before; the old manifest's database name and type are used when you give none.
+
+### What you must still check
+- **New** tables, columns and interfaces have no earlier decisions. They are listed; decide them in steps 3 and 4.
+- **Removed** items are dropped from the new manifest and listed, so a removal is never silent.
+- A column whose meaning changed but whose name did not keeps its old decisions. Review carried decisions that matter (attestation, PII).
+- Parts of the old manifest that this tool's model cannot represent are not copied (`BASELINE_FIELD_NOT_CARRIED` names them). Add them by hand if you need them.
+- Project files (`.json` saved from the wizard) keep the old manifest and the list of what was carried.
+
+### Not covered
+The REST contracts (`/api/draft`) and the agent tools do not take an earlier manifest yet; the Quick draft page (`/sources`) does not either. Use the wizard or the command line.
+
+## 2. Stored procedures, functions, triggers and packages
+
+### Flow
+1. **Read:** `CREATE [OR REPLACE] PROCEDURE|FUNCTION|TRIGGER|PACKAGE [BODY]` in a SQL source is cut out as one unit (Oracle `/`, SQL Server `GO`, MySQL `DELIMITER` and PostgreSQL `$$` bodies are understood).
+2. **Scan, never run:** the body is scanned for the tables it **reads**, **writes** and the procedures it **calls**. This is table level only. Dynamic SQL is flagged, not followed.
+3. **List:** the CLI `ingest` output, the `/sources` page and wizard step 4 show each procedure with its lists and its source location.
+4. **Choose:** in wizard step 4 tick the procedures that belong in the manifest. Only ticked ones become **transformations**. The name is the procedure name; the description holds the kind, the source, the scanned lists and the warning that the table names came from scanning.
+5. **Complete:** a transformation links **system data elements**, not tables. You add the source and target elements in step 4 yourself, using the reads and writes as hints.
+6. **Validate and trace:** step 5 validates the transformations like any other; the trace page shows the description as your decision.
+
+### Limits
+Table-level hints only; no column lineage; no control flow; dynamic SQL, `SELECT ... INTO` variants and unusual layouts can be missed or over-reported. Procedures from sources other than SQL are not detected. The scan was checked with Oracle, SQL Server, PostgreSQL and MySQL style samples.
