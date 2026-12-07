@@ -138,7 +138,7 @@ final class WizardWebTests {
                 String page = b.post("/wizard/1", csrf, "name", "p.sql", "text", proc, "hasHeader", "true", "dialect", "auto", "delimiter", "auto", "mode", "auto").body();
                 contains(page, "Tables and views used by procedures but not defined (2)");
                 contains(page, "Add the missing table and view definitions");
-                eq(0, b.get("/wizard/3").body().split("trade\\.orders", -1).length - 1);
+                yes(!b.get("/wizard/3").body().contains("<td>trade.orders"), "an undefined table is not a row of step 3");
                 contains(page, "name=\"def.0\"");
                 contains(page, "name=\"def.1\"");
                 contains(b.postRaw("/wizard/1/definitions", form(csrf, "defText", "")).body(), "Give the definition of at least one table");
@@ -155,6 +155,31 @@ final class WizardWebTests {
                 contains(b.get("/wizard/3").body(), "trade.summary");
                 eq(405, b.get("/wizard/1/definitions").statusCode());
                 eq(403, new Browser("http://127.0.0.1:" + server.port()).postRaw("/wizard/1/definitions", form("bad", "defText", "x")).statusCode());
+            }
+        });
+
+        test("wizard: step 3 with only views and procedures says what was found and what to add instead of asking for sources", () -> {
+            try (WebServer server = server()) {
+                Browser b = new Browser("http://127.0.0.1:" + server.port());
+                String csrf = b.csrf("/wizard/1");
+                String ddl = "CREATE VIEW dbo.v_open AS SELECT id FROM dbo.orders;\n"
+                        + "CREATE PROCEDURE dbo.report() AS BEGIN SELECT id FROM dbo.v_open; END;\n";
+                b.post("/wizard/1", csrf, "name", "p.sql", "text", ddl, "hasHeader", "true", "dialect", "auto", "delimiter", "auto", "mode", "auto");
+                String p3 = b.get("/wizard/3").body();
+                contains(p3, "The sources were read, but they contain no tables or interfaces to classify");
+                contains(p3, "1 view(s) were found");
+                contains(p3, "<code>dbo.orders</code>");
+                yes(!p3.contains("Add sources in"), "not just a request for sources");
+                b.post("/wizard/1/definitions", csrf, "defTable.0", "dbo.orders", "def.0", "id INT");
+                String after = b.get("/wizard/3").body();
+                contains(after, "dbo.orders");
+                contains(after, "Views (not included in this release)");
+                contains(after, "dbo.v_open");
+                contains(after, "dbo.orders (table)");
+                String bad = b.post("/wizard/1/definitions", csrf, "defText", "CREATE TABLE ((( broken", "defName", "bad.sql").body();
+                contains(bad, "No table or view was found in bad.sql");
+                String none = new Browser("http://127.0.0.1:" + server.port()).get("/wizard/3").body();
+                contains(none, "No sources have been read yet");
             }
         });
 

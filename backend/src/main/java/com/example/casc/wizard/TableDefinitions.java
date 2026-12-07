@@ -2,7 +2,6 @@ package com.example.casc.wizard;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Turns what a person types for one missing table into SQL the normal reader understands: a CREATE statement is used as written,
@@ -12,14 +11,18 @@ import java.util.Locale;
 public final class TableDefinitions {
     private TableDefinitions() {}
 
+    /** A statement, not a column list: a column may well be called created_at, altered or comment, so the keyword must be followed by what makes it a statement. */
+    private static final java.util.regex.Pattern STATEMENT = java.util.regex.Pattern.compile(
+            "^(CREATE\\s+(OR\\s+REPLACE\\s+|OR\\s+ALTER\\s+)?(GLOBAL\\s+|LOCAL\\s+|TEMP\\s+|TEMPORARY\\s+|UNLOGGED\\s+|EXTERNAL\\s+|MATERIALIZED\\s+|MULTISET\\s+|SET\\s+|VOLATILE\\s+)*(TABLE|VIEW)\\b"
+                    + "|ALTER\\s+TABLE\\b|COMMENT\\s+ON\\b)", java.util.regex.Pattern.CASE_INSENSITIVE);
+
     /** SQL for the table, or null when the text holds no column. */
     public static String toSql(String table, String text) {
         String t = text == null ? "" : text.strip();
         if (t.isEmpty()) {
             return null;
         }
-        String head = t.length() > 8 ? t.substring(0, 8).toUpperCase(Locale.ROOT) : t.toUpperCase(Locale.ROOT);
-        if (head.startsWith("CREATE") || head.startsWith("ALTER") || head.startsWith("COMMENT") || head.startsWith("WITH")) {
+        if (STATEMENT.matcher(t).find()) {
             return t.endsWith(";") ? t + "\n" : t + ";\n";
         }
         List<String> cols = new ArrayList<>();

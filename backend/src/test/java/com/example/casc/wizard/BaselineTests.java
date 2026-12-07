@@ -77,6 +77,10 @@ public final class BaselineTests {
             eq("CREATE TABLE trade.o (\n  id INT,\n  qty DECIMAL(10,2),\n  name VARCHAR(5)\n);\n", TableDefinitions.toSql("trade.o", "id INT, qty DECIMAL(10,2), name VARCHAR(5)"));
             eq("CREATE TABLE x.y (a INT);\n", TableDefinitions.toSql("trade.o", "CREATE TABLE x.y (a INT)"));
             eq("CREATE TABLE trade.o (\n  id\n);\n", TableDefinitions.toSql("trade.o", "-- columns\nid"));
+            eq("CREATE TABLE trade.o (\n  created_at TIMESTAMP,\n  alter_flag CHAR(1),\n  comment TEXT,\n  with_tax INT\n);\n",
+                    TableDefinitions.toSql("trade.o", "created_at TIMESTAMP\nalter_flag CHAR(1)\ncomment TEXT\nwith_tax INT"));
+            eq("create or replace view v as select 1;\n", TableDefinitions.toSql("v", "create or replace view v as select 1"));
+            eq("COMMENT ON TABLE t IS 'x';\n", TableDefinitions.toSql("t", "COMMENT ON TABLE t IS 'x';"));
             eq(null, TableDefinitions.toSql("trade.o", "  \n -- nothing\n"));
             eq(null, TableDefinitions.toSql("trade.o", null));
         });

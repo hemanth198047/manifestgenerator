@@ -41,6 +41,7 @@ These files are outside the CasC manifest model, so validating one with `validat
 ## Starting from an earlier manifest, and stored procedures
 - **Step 1** has a box "Start from an earlier manifest". Decisions of the old manifest are carried to what still exists in the new sources (or the old manifest is the structure when there are no sources). New and removed items are listed in step 1 and on the trace page. Flow and limits: `docs/UPDATING.md`.
 - **Step 1** also lists tables and views that stored procedures use (directly or through a view) but no source defines, and asks for their definitions: a separate box for each table or view (a CREATE statement or just its columns, or a loaded file), each added as its own source, plus one box for a whole file.
+- **Step 3** with nothing to classify says what the sources contained (per source: status and counts), how many views were found, and which tables are still undefined, instead of only asking for sources. When tables exist, the views are listed below them with what each reads. Views are not classified or written to the manifest.
 - **Step 4** lists the stored procedures, functions and triggers found in your SQL (scanned, never run). Tick the ones that belong in the manifest; each becomes a transformation whose description holds what the scan found. You add the source and target elements yourself.
 
 ## Select all and defaults (step 4)

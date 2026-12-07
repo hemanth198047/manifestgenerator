@@ -457,11 +457,20 @@ final class Wizard {
         svc.ingest(st);
         List<com.example.casc.ingest.ProcedureTables.Missing> now = com.example.casc.ingest.ProcedureTables.find(st.bundle);
         int after = now.size();
-        flash(st, "Definitions added: " + String.join(", ", names) + ". "
+        List<String> empty = new ArrayList<>();
+        for (String n : names) {
+            if (st.bundle.tables().stream().noneMatch(t -> t.source().equals(n))) {
+                String detail = st.bundle.sources().stream().filter(i -> i.name().equals(n)).map(i -> i.status() + ", " + i.detail()).findFirst().orElse("not read");
+                empty.add(n + " (" + detail + ")");
+            }
+        }
+        boolean problem = !empty.isEmpty();
+        flash(st, (problem ? "No table or view was found in " + String.join("; ", empty) + ". Check the statements or give the columns as name and type, one per line. " : "")
+                + "Definitions added: " + String.join(", ", names) + ". "
                 + (after == 0 ? "Every table and view used by the procedures is now defined."
                         : after + " table(s) or view(s) used by procedures are still not defined: " + now.stream().map(com.example.casc.ingest.ProcedureTables.Missing::table).collect(java.util.stream.Collectors.joining(", ")) + ".")
                 + (after >= before ? " Check that the names match (schema and table)." : "")
-                + (unreadable.isEmpty() ? "" : " No columns were found for " + String.join(", ", unreadable) + "."), false);
+                + (unreadable.isEmpty() ? "" : " No columns were found for " + String.join(", ", unreadable) + "."), problem);
         saved(x, st, "/wizard/1");
     }
 
@@ -560,11 +569,41 @@ final class Wizard {
         return rows;
     }
 
+    /** Says why step 3 has nothing to classify, from what the sources actually contained, instead of only asking for sources. */
+    private static String emptyStep3(WizardState st) {
+        if (st.bundle == null || (st.bundle.sources().isEmpty() && st.bundle.tables().isEmpty())) {
+            return "<p class=\"notice\">No sources have been read yet. Add sources in <a href=\"/wizard/1\">step 1</a>.</p>";
+        }
+        StringBuilder b = new StringBuilder("<p class=\"notice\">The sources were read, but they contain no tables or interfaces to classify. What was found:</p><ul>");
+        for (com.example.casc.ingest.RawMetadataBundle.SourceInfo si : st.bundle.sources()) {
+            b.append("<li><code>").append(h(si.name())).append("</code>: ").append(h(si.status())).append(" &ndash; ").append(h(si.detail())).append("</li>");
+        }
+        b.append("</ul>");
+        long views = st.bundle.tables().stream().filter(t -> !t.kind().equals("TABLE")).count();
+        if (views > 0) {
+            b.append("<p>").append(views).append(" view(s) were found. Views are not included in the manifest in this release, so only the tables they read can be classified; "
+                    + "those tables must be defined by a source.</p>");
+        }
+        List<com.example.casc.ingest.ProcedureTables.Missing> missing = com.example.casc.ingest.ProcedureTables.find(st.bundle);
+        if (!missing.isEmpty()) {
+            b.append("<p>These tables or views are used by procedures but are not defined by any source, so there is nothing to classify yet: ");
+            for (int i = 0; i < missing.size(); i++) {
+                b.append(i == 0 ? "" : ", ").append("<code>").append(h(missing.get(i).table())).append("</code>");
+            }
+            b.append(". Give their definitions in <a href=\"/wizard/1\">step 1</a> (a separate box for each).</p>");
+        } else {
+            long errors = st.bundle.findings().stream().filter(f -> f.severity() == com.example.casc.validation.Severity.ERROR).count();
+            b.append("<p>").append(errors > 0 ? errors + " error(s) were reported while reading, see the findings in <a href=\"/wizard/1\">step 1</a>. " : "")
+                    .append("Add sources that define tables (CREATE TABLE, a CSV or a data dictionary) or interfaces (OpenAPI) in <a href=\"/wizard/1\">step 1</a>.</p>");
+        }
+        return b.toString();
+    }
+
     private void step3(HttpExchange x, Session s) throws IOException {
         WizardState st = s.state;
         StringBuilder b = new StringBuilder("<h1>Step 3: Classification and mapping</h1>");
         if (st.bundle == null || assetRows(st).isEmpty()) {
-            b.append("<p class=\"notice\">There are no tables or interfaces yet. Add sources in <a href=\"/wizard/1\">step 1</a>.</p>");
+            b.append(emptyStep3(st));
             render(x, 200, s, 3, b.toString());
             return;
         }
@@ -605,7 +644,14 @@ final class Wizard {
         }
         long views = st.bundle.tables().stream().filter(t -> !t.kind().equals("TABLE")).count();
         if (views > 0) {
-            b.append("<p class=\"muted\">").append(views).append(" view(s) found; they are not included in the manifest in this release.</p>");
+            b.append("<h2>Views (not included in this release)</h2><table><thead><tr><th>View</th><th>Reads</th></tr></thead><tbody>");
+            for (RawTable t : st.bundle.tables()) {
+                if (!t.kind().equals("TABLE")) {
+                    b.append("<tr><td>").append(h(AssetKeys.qualified(t))).append("</td><td>")
+                            .append(h(com.example.casc.wizard.Procedures.refs(t.uses(), st.bundle))).append("</td></tr>");
+                }
+            }
+            b.append("</tbody></table>");
         }
         boolean anyIface = rows.stream().anyMatch(r -> r.iface() != null);
         if (anyIface) {
