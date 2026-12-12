@@ -28,10 +28,11 @@ public final class DatasetService {
 
     public static DatasetManifestIngestion.Result generate(WizardState st, CasCManifest manifest) {
         WizardState.Datasets d = st.datasets;
-        StringBuilder csv = new StringBuilder("table name,domain,boundary,upstream dataset,producer eonid\n");
+        StringBuilder csv = new StringBuilder("table name,domain,boundary,line of business,geography,process,upstream dataset,producer eonid\n");
         for (ManifestTables.Table t : tables(manifest)) {
             WizardState.Datasets.Table x = d.tables.getOrDefault(t.name(), new WizardState.Datasets.Table());
             csv.append(q(t.name())).append(',').append(q(pick(x.domain, d.domain))).append(',').append(q(pick(x.boundary, d.boundary))).append(',')
+                    .append(q(pick(x.lob, d.lob))).append(',').append(q(pick(x.region, d.region))).append(',').append(q(pick(x.process, d.process))).append(',')
                     .append(q(x.upstream.trim())).append(',').append(q(x.eon.trim())).append('\n');
         }
         DatasetManifestIngestion.Result r = DatasetManifestIngestion.generate(manifestInput(manifest), SourceInput.of(CSV_NAME, csv.toString()), null,

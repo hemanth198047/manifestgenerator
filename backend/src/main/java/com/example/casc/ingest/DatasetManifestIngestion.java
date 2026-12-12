@@ -193,7 +193,7 @@ public final class DatasetManifestIngestion {
             for (TableListCsv.Entry e : list.entries()) {
                 Row m = metaByTable.get(e.table().toLowerCase(Locale.ROOT));
                 if (m != null) {
-                    rows.add(new Row(e.table(), m.domain(), m.glossary(), m.boundary(), m.upstreamDataset(), m.producerEonId(), m.line(), e.qualifier(), m.description()));
+                    rows.add(new Row(e.table(), m.domain(), m.glossary(), m.boundary(), m.upstreamDataset(), m.producerEonId(), m.line(), e.qualifier(), m.description(), m.more()));
                 } else {
                     Row d = new Row(e.table(), dom[0], dom[1], selection.boundary() == null ? "" : selection.boundary().trim(), "", "", e.line(), e.qualifier(), "");
                     rows.add(d);
@@ -444,9 +444,20 @@ public final class DatasetManifestIngestion {
         d.put("description", description != null ? description
                 : t.name() + " table of the " + prefix.substring(prefix.indexOf('.') + 1, prefix.length() - 1) + " schema");
         d.put("format", FORMAT);
-        if (!row.boundary().isEmpty()) {
+        if (!row.boundary().isEmpty() || !row.more().isEmpty()) {
             Map<String, Object> b = new LinkedHashMap<>();
-            b.put("product", List.of(row.boundary()));
+            if (row.more().containsKey("frontToBack")) {
+                b.put("frontToBack", List.of(row.more().get("frontToBack")));
+            }
+            if (!row.boundary().isEmpty()) {
+                b.put("product", List.of(row.boundary()));
+            }
+            if (row.more().containsKey("geography")) {
+                b.put("geography", List.of(row.more().get("geography")));
+            }
+            if (row.more().containsKey("process")) {
+                b.put("process", List.of(row.more().get("process")));
+            }
             d.put("boundaries", List.of(b));
         }
         if (!row.domain().isEmpty()) {

@@ -459,6 +459,69 @@ final class WizardWebTests {
             }
         });
 
+        test("wizard: step 6 loads lists of permitted values, proposes with a confidence, offers dropdowns and writes all boundaries", () -> {
+            try (WebServer server = server()) {
+                Browser b = new Browser("http://127.0.0.1:" + server.port());
+                String csrf = b.csrf("/wizard/1");
+                sources(b, csrf);
+                Map<Integer, String> keys = keys(b.get("/wizard/3").body());
+                List<String> kv = new ArrayList<>(List.of("rows", String.valueOf(keys.size())));
+                for (Map.Entry<Integer, String> e : keys.entrySet()) {
+                    kv.addAll(List.of("k" + e.getKey(), e.getValue()));
+                    if (e.getValue().contains("|orders|")) {
+                        kv.addAll(List.of("inc" + e.getKey(), "on", "tt" + e.getKey(), "Transaction"));
+                    }
+                }
+                b.post("/wizard/3", csrf, kv.toArray(new String[0]));
+                String plain = b.get("/wizard/6").body();
+                contains(plain, "Lists of permitted values");
+                contains(plain, "No values loaded");
+                contains(plain, "plain text");
+                HttpResponse<String> loaded = b.post("/wizard/6/values", csrf,
+                        "vl.lob", "Line of Business Boundary\nOrders\nPayments\n", "vl.product", "Product Boundary\nABCD - *All Products\nDEFG - *Few Products\n",
+                        "vl.region", "Geography Boundary\nRegion: *All Regions\nRegion1 : *Few Regions\n", "vl.process", "Process Boundary\nBoundary Process | Undefined\n",
+                        "vl.domain", "Domain/Concept Name\nParty (Op ABC Glossary)\nAccount (Op BCD Glossary)\n");
+                contains(loaded.body(), "5 list(s) of values saved");
+                String page = b.get("/wizard/6").body();
+                contains(page, "<optgroup label=\"Proposed\">");
+                contains(page, "Orders &mdash; High");
+                contains(page, "<option value=\"Orders\" selected>");
+                // nothing in an orders table matches a product, so the general value is offered, labelled as a default, and not preselected
+                contains(page, "ABCD - *All Products &mdash; Default");
+                yes(!page.contains("<option value=\"ABCD - *All Products\" selected>"), "defaults are not preselected at the medium level");
+                contains(page, "Why these proposals");
+                contains(page, "matched &#39;orders&#39; in the");
+                // choosing the right values from the dropdowns writes every boundary
+                b.post("/wizard/6", csrf, "database", "", "schema", "", "domain", "", "boundary", "", "lob", "", "region", "", "process", "", "preselect", "medium",
+                        "includeUpstream", "on", "rows", "1", "tn0", "orders", "td0", "Account (Op BCD Glossary)", "tb0", "DEFG - *Few Products", "tl0", "Orders",
+                        "tg0", "Region: *All Regions", "tp0", "Boundary Process | Undefined", "tu0", "a2.dbo.sourceOrders", "te0", "12345");
+                String file = b.post("/wizard/6/download", csrf, "kind", "file", "i", "0").body();
+                contains(file, "\"frontToBack\"");
+                contains(file, "\"Orders\"");
+                contains(file, "\"product\"");
+                contains(file, "DEFG - *Few Products");
+                contains(file, "\"geography\"");
+                contains(file, "Region: *All Regions");
+                contains(file, "\"process\"");
+                contains(file, "Boundary Process | Undefined");
+                // a saved choice is kept as it is, and a value that is not in the list stays selectable
+                String again = b.get("/wizard/6").body();
+                contains(again, "<option value=\"DEFG - *Few Products\" selected>");
+                // the lists and choices survive a project file save and load
+                String project = b.get("/wizard/project").body();
+                contains(project, "\"values\"");
+                Browser other = new Browser("http://127.0.0.1:" + server.port());
+                String c2 = other.csrf("/wizard/1");
+                other.post("/wizard/project", c2, "project", project);
+                String restored = other.get("/wizard/6").body();
+                contains(restored, "5 value(s) loaded".replace("5", "2"));
+                contains(restored, "<option value=\"Orders\" selected>");
+                // an empty list is explained and does not remove the others
+                HttpResponse<String> bad = b.post("/wizard/6/values", csrf, "vl.lob", "Header only\n", "vl.product", "Product Boundary\nA\n");
+                contains(bad.body(), "no values");
+            }
+        });
+
         test("wizard: select all suggestions, and optional defaults per column, per table and for everything", () -> {
             try (WebServer server = server()) {
                 Browser b = new Browser("http://127.0.0.1:" + server.port());

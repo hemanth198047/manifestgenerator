@@ -11,6 +11,7 @@ public final class TestRunner {
         AppTests.register();
         com.example.casc.ingest.IngestTests.register();
         com.example.casc.ingest.SqlProcedureTests.register();
+        com.example.casc.suggest.SuggestTests.register();
         com.example.casc.ingest.DatasetManifestTests.register();
         com.example.casc.net.NetTests.register();
         com.example.casc.ingest.OpenApiTests.register();

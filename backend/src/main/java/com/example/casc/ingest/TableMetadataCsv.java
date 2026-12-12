@@ -17,8 +17,17 @@ public final class TableMetadataCsv {
 
     public static final String DEFAULT_GLOSSARY = "Operations DGC Glossary";
 
+    /**
+     * boundary is the product boundary (the original single column); more holds the optional other boundaries by key
+     * ("frontToBack" for the line of business, "geography", "process"), empty values left out.
+     */
     public record Row(String table, String domain, String glossary, String boundary, String upstreamDataset,
-                      String producerEonId, int line, String qualifier, String description) {}
+                      String producerEonId, int line, String qualifier, String description, Map<String, String> more) {
+        public Row(String table, String domain, String glossary, String boundary, String upstreamDataset,
+                   String producerEonId, int line, String qualifier, String description) {
+            this(table, domain, glossary, boundary, upstreamDataset, producerEonId, line, qualifier, description, Map.of());
+        }
+    }
 
     public record Result(List<Row> rows, List<Finding> findings) {}
 
@@ -83,8 +92,15 @@ public final class TableMetadataCsv {
                         + "it was used as '" + cleaned + "'.", "Correct the domain in the metadata file."));
                 dom[0] = cleaned;
             }
+            Map<String, String> more = new LinkedHashMap<>();
+            for (String[] extra : new String[][] {{"lob", "frontToBack"}, {"geo", "geography"}, {"process", "process"}}) {
+                String v = cell(rec, idx.get(extra[0]));
+                if (!v.isEmpty()) {
+                    more.put(extra[1], v);
+                }
+            }
             rows.add(new Row(table, dom[0], dom[1], cell(rec, idx.get("boundary")), cell(rec, idx.get("upstream")),
-                    cell(rec, idx.get("eon")), line, null, cell(rec, idx.get("description"))));
+                    cell(rec, idx.get("eon")), line, null, cell(rec, idx.get("description")), more));
         }
         if (truncatedRows(r)) {
             findings.add(Finding.warning("METADATA_TRUNCATED", in.name(), "The metadata file is longer than the supported number of rows.", "Split the file."));
@@ -127,7 +143,10 @@ public final class TableMetadataCsv {
             case "tablename", "tablenames", "tables", "table" -> "table";
             case "description", "descriptions", "tabledescription", "tabledescriptions" -> "description";
             case "domain", "domainname" -> "domain";
-            case "boundary", "boundaries" -> "boundary";
+            case "boundary", "boundaries", "productboundary", "product" -> "boundary";
+            case "lob", "lineofbusiness", "lineofbusinessboundary", "lobboundary", "fronttoback", "fronttobackboundary" -> "lob";
+            case "geography", "geographyboundary", "region", "regionboundary" -> "geo";
+            case "process", "processboundary" -> "process";
             case "upstreamdataset", "upstreamdatasets", "upstream" -> "upstream";
             case "producereonid", "producereon", "producerid", "eonid" -> "eon";
             default -> null;

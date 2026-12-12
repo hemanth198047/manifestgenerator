@@ -91,11 +91,28 @@ public final class ProjectFile {
         WizardState.Datasets d = st.datasets;
         Map<String, Object> ds = map("database", d.database, "schema", d.schema, "domain", d.domain, "boundary", d.boundary);
         ds.put("includeUpstream", d.includeUpstream);
+        if (!d.lob.isBlank() || !d.region.isBlank() || !d.process.isBlank()) {
+            ds.put("lob", d.lob);
+            ds.put("region", d.region);
+            ds.put("process", d.process);
+        }
+        if (!"medium".equals(d.preselect)) {
+            ds.put("preselect", d.preselect);
+        }
+        if (!st.valueLists.isEmpty()) {
+            ds.put("values", new LinkedHashMap<String, Object>(st.valueLists));
+        }
         Map<String, Object> tabs = new LinkedHashMap<>();
         for (Map.Entry<String, WizardState.Datasets.Table> e : d.tables.entrySet()) {
             WizardState.Datasets.Table x = e.getValue();
             if (!x.isEmpty()) {
-                tabs.put(e.getKey(), map("domain", x.domain, "boundary", x.boundary, "upstream", x.upstream, "eon", x.eon));
+                Map<String, Object> row = map("domain", x.domain, "boundary", x.boundary, "upstream", x.upstream, "eon", x.eon);
+                if (!x.lob.isBlank() || !x.region.isBlank() || !x.process.isBlank()) {
+                    row.put("lob", x.lob);
+                    row.put("region", x.region);
+                    row.put("process", x.process);
+                }
+                tabs.put(e.getKey(), row);
             }
         }
         ds.put("tables", tabs);
@@ -269,6 +286,20 @@ public final class ProjectFile {
             d.schema = str(m, "schema", "$.datasets");
             d.domain = str(m, "domain", "$.datasets");
             d.boundary = str(m, "boundary", "$.datasets");
+            d.lob = str(m, "lob", "$.datasets");
+            d.region = str(m, "region", "$.datasets");
+            d.process = str(m, "process", "$.datasets");
+            if (m.get("preselect") != null) {
+                d.preselect = str(m, "preselect", "$.datasets");
+            }
+            if (m.get("values") != null) {
+                for (Map.Entry<String, Object> e : obj(m.get("values"), "$.datasets.values").entrySet()) {
+                    if (ValueKind.of(e.getKey()) == null || !(e.getValue() instanceof String text)) {
+                        throw new IllegalArgumentException("$.datasets.values." + e.getKey() + ": expected one of lob, product, region, process, domain with the list as text");
+                    }
+                    st.valueLists.put(e.getKey(), text);
+                }
+            }
             if (m.get("includeUpstream") != null) {
                 if (!(m.get("includeUpstream") instanceof Boolean b)) {
                     throw new IllegalArgumentException("$.datasets.includeUpstream: expected true or false");
@@ -282,6 +313,9 @@ public final class ProjectFile {
                     WizardState.Datasets.Table x = d.table(e.getKey());
                     x.domain = str(tm, "domain", tp);
                     x.boundary = str(tm, "boundary", tp);
+                    x.lob = str(tm, "lob", tp);
+                    x.region = str(tm, "region", tp);
+                    x.process = str(tm, "process", tp);
                     x.upstream = str(tm, "upstream", tp);
                     x.eon = str(tm, "eon", tp);
                 }

@@ -101,6 +101,8 @@ public final class WizardState {
     public final List<Transform> transformations = new ArrayList<>();
     public final Set<String> acknowledged = new LinkedHashSet<>();
     public final Datasets datasets = new Datasets();
+    /** Text of the lists of permitted values by ValueKind key (lob, product, region, process, domain); proposals are taken from them. */
+    public final Map<String, String> valueLists = new LinkedHashMap<>();
     /** An earlier manifest used as a starting point (text and display name), and the assets whose decisions were already carried from it. */
     public String baselineName = "";
     public String baselineText = "";
@@ -115,17 +117,25 @@ public final class WizardState {
         public boolean includeUpstream = true;
         public String domain = "";
         public String boundary = "";
+        public String lob = "";
+        public String region = "";
+        public String process = "";
+        /** The lowest confidence ("high", "medium", "low", "default" or "none") that is preselected in the dropdowns of step 6. */
+        public String preselect = "medium";
         /** Per table name: values that replace the defaults above. */
         public final Map<String, Table> tables = new LinkedHashMap<>();
 
         public static final class Table {
             public String domain = "";
             public String boundary = "";
+            public String lob = "";
+            public String region = "";
+            public String process = "";
             public String upstream = "";
             public String eon = "";
 
             public boolean isEmpty() {
-                return domain.isBlank() && boundary.isBlank() && upstream.isBlank() && eon.isBlank();
+                return domain.isBlank() && boundary.isBlank() && lob.isBlank() && region.isBlank() && process.isBlank() && upstream.isBlank() && eon.isBlank();
             }
         }
 
@@ -172,6 +182,12 @@ public final class WizardState {
         datasets.includeUpstream = o.datasets.includeUpstream;
         datasets.domain = o.datasets.domain;
         datasets.boundary = o.datasets.boundary;
+        datasets.lob = o.datasets.lob;
+        datasets.region = o.datasets.region;
+        datasets.process = o.datasets.process;
+        datasets.preselect = o.datasets.preselect;
+        valueLists.clear();
+        valueLists.putAll(o.valueLists);
         datasets.tables.clear();
         datasets.tables.putAll(o.datasets.tables);
         bundle = o.bundle;

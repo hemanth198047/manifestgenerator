@@ -6,6 +6,11 @@ import com.example.casc.app.CapabilityUnavailableException;
 import com.example.casc.app.DraftPipeline;
 import com.example.casc.app.ExportResult;
 import com.example.casc.domain.Enums;
+import com.example.casc.suggest.Confidence;
+import com.example.casc.suggest.Suggestion;
+import com.example.casc.suggest.ValueList;
+import com.example.casc.wizard.TableSuggestions;
+import com.example.casc.wizard.ValueKind;
 import com.example.casc.domain.Enums.Attestation;
 import com.example.casc.domain.Enums.DataSubjectCategory;
 import com.example.casc.domain.Enums.DatabaseType;
@@ -43,6 +48,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -253,6 +259,7 @@ final class Wizard {
             case "/wizard/trace" -> { if (post) web.text(x, 405, "Method not allowed."); else trace(x, s); }
             case "/wizard/5/keys" -> { if (post) keys(x, s); else web.text(x, 405, "Method not allowed."); }
             case "/wizard/6" -> { if (post) datasetsPost(x, f, s); else datasets(x, s); }
+            case "/wizard/6/values" -> { if (post) valuesPost(x, f, s); else web.text(x, 405, "Method not allowed."); }
             case "/wizard/6/download" -> { if (post) datasetsDownload(x, f, s); else web.text(x, 405, "Method not allowed."); }
             case "/wizard/5/download" -> { if (post) download(x, f, s); else web.text(x, 405, "Method not allowed."); }
             case "/wizard/project" -> { if (post) projectLoad(x, f, s); else projectSave(x, s); }
@@ -1345,22 +1352,65 @@ final class Wizard {
             render(x, 200, s, 6, b.toString());
             return;
         }
+        b.append(valueListsForm(s)).append(suggestionLegend(st));
+        Map<ValueKind, ValueList> lists = new EnumMap<>(ValueKind.class);
+        for (ValueKind k : ValueKind.values()) {
+            lists.put(k, ValueList.parse(st.valueLists.getOrDefault(k.key(), "")));
+        }
+        Confidence pre = Confidence.parse(d.preselect);
         b.append("<form method=\"post\" action=\"/wizard/6\" data-save=\"1\">").append(csrf(s)).append("<fieldset><legend>Defaults</legend>")
                 .append("<label>Database ").append(txt("database", d.database, 14)).append("</label> <label>Schema ").append(txt("schema", d.schema, 10)).append("</label> ")
-                .append("<label>Domain ").append(txt("domain", d.domain, 34)).append("</label> <label>Boundary ").append(txt("boundary", d.boundary, 18)).append("</label> ")
+                .append("<label>Domain ").append(valueField("domain", d.domain, lists.get(ValueKind.DOMAIN), List.of(), null, 34)).append("</label> ")
+                .append("<label>Product boundary ").append(valueField("boundary", d.boundary, lists.get(ValueKind.PRODUCT), List.of(), null, 18)).append("</label> ")
+                .append("<label>Line of business ").append(valueField("lob", d.lob, lists.get(ValueKind.LOB), List.of(), null, 18)).append("</label> ")
+                .append("<label>Geography ").append(valueField("region", d.region, lists.get(ValueKind.REGION), List.of(), null, 18)).append("</label> ")
+                .append("<label>Process ").append(valueField("process", d.process, lists.get(ValueKind.PROCESS), List.of(), null, 18)).append("</label> ")
                 .append("<label><input type=\"checkbox\" name=\"includeUpstream\" value=\"on\"").append(d.includeUpstream ? " checked" : "")
-                .append("> Write upstream datasets</label></fieldset>");
-        b.append("<table><thead><tr><th>Table</th><th>Domain</th><th>Boundary</th><th>Upstream dataset</th><th>Producer EON ID</th></tr></thead><tbody>");
+                .append("> Write upstream datasets</label> ")
+                .append("<label>Preselect proposals from ").append(preselectSelect(d.preselect)).append("</label></fieldset>");
+        b.append("<table><thead><tr><th>Table</th><th>Domain</th><th>Product boundary</th><th>Line of business</th><th>Geography</th><th>Process</th>"
+                + "<th>Upstream dataset</th><th>Producer EON ID</th></tr></thead><tbody>");
         int i = 0;
+        StringBuilder why = new StringBuilder();
         for (var t : tables) {
             WizardState.Datasets.Table row = d.tables.getOrDefault(t.name(), new WizardState.Datasets.Table());
+            Map<ValueKind, List<Suggestion>> sug = TableSuggestions.forTable(st, t);
             b.append("<tr><td>").append(h(t.name())).append("<input type=\"hidden\" name=\"tn").append(i).append("\" value=\"").append(h(t.name())).append("\"></td><td>")
-                    .append(txt("td" + i, row.domain, 26)).append("</td><td>").append(txt("tb" + i, row.boundary, 14)).append("</td><td>")
+                    .append(valueField("td" + i, row.domain, lists.get(ValueKind.DOMAIN), sug.getOrDefault(ValueKind.DOMAIN, List.of()), pre, 26)).append("</td><td>")
+                    .append(valueField("tb" + i, row.boundary, lists.get(ValueKind.PRODUCT), sug.getOrDefault(ValueKind.PRODUCT, List.of()), pre, 14)).append("</td><td>")
+                    .append(valueField("tl" + i, row.lob, lists.get(ValueKind.LOB), sug.getOrDefault(ValueKind.LOB, List.of()), pre, 14)).append("</td><td>")
+                    .append(valueField("tg" + i, row.region, lists.get(ValueKind.REGION), sug.getOrDefault(ValueKind.REGION, List.of()), pre, 14)).append("</td><td>")
+                    .append(valueField("tp" + i, row.process, lists.get(ValueKind.PROCESS), sug.getOrDefault(ValueKind.PROCESS, List.of()), pre, 14)).append("</td><td>")
                     .append(txt("tu" + i, row.upstream, 26)).append("</td><td>").append(txt("te" + i, row.eon, 10)).append("</td></tr>");
+            if (!sug.isEmpty()) {
+                why.append("<details><summary>").append(h(t.name())).append("</summary><ul>");
+                for (var e : sug.entrySet()) {
+                    why.append("<li><strong>").append(h(e.getKey().label())).append(":</strong> ");
+                    if (e.getValue().isEmpty()) {
+                        why.append("no proposal (nothing in the table matched a value of the list)");
+                    } else {
+                        why.append("<ul>");
+                        for (Suggestion g : e.getValue()) {
+                            why.append("<li>").append(h(g.value())).append(" &mdash; <strong>").append(g.confidence().label()).append("</strong>");
+                            if (g.confidence() != Confidence.DEFAULT) {
+                                why.append(" (score ").append(g.score()).append(")");
+                            }
+                            why.append(": ").append(h(g.why())).append("</li>");
+                        }
+                        why.append("</ul>");
+                    }
+                    why.append("</li>");
+                }
+                why.append("</ul></details>");
+            }
             i++;
         }
         b.append("</tbody></table><input type=\"hidden\" name=\"rows\" value=\"").append(i).append("\">")
                 .append("<p><button type=\"submit\">Save and generate</button> <button type=\"submit\" name=\"next\" value=\"/wizard/5\">Save and back to step 5</button></p></form>");
+        if (why.length() > 0) {
+            b.append("<h2>Why these proposals</h2><p class=\"muted\">Proposals come from the table name, its description, its column names and descriptions and their system data elements. "
+                    + "They are hints to review, not facts.</p>").append(why);
+        }
 
         var result = DatasetService.generate(st, manifest);
         List<Finding> errs = result.findings().stream().filter(f -> f.severity() == com.example.casc.validation.Severity.ERROR).toList();
@@ -1386,12 +1436,113 @@ final class Wizard {
         render(x, 200, s, 6, b.toString());
     }
 
+    private static String preselectSelect(String current) {
+        String[][] opts = {{"high", "High only"}, {"medium", "Medium and above"}, {"low", "Low and above"}, {"default", "Everything, including defaults"}, {"none", "Nothing (I choose)"}};
+        StringBuilder b = new StringBuilder("<select name=\"preselect\">");
+        for (String[] o : opts) {
+            b.append("<option value=\"").append(o[0]).append("\"").append(o[0].equals(current) ? " selected" : "").append(">").append(o[1]).append("</option>");
+        }
+        return b.append("</select>").toString();
+    }
+
+    private static String suggestionLegend(WizardState st) {
+        boolean any = st.valueLists.values().stream().anyMatch(v -> !v.isBlank());
+        if (!any) {
+            return "<p class=\"muted\">Load the lists of permitted values above to get proposals and dropdowns. Without them the fields below are plain text.</p>";
+        }
+        return "<p>Each dropdown lists the proposals first, best first, with their confidence, and then every value of the file. "
+                + "<strong>High</strong> means most words of the value were found in the table's description or name; <strong>Medium</strong> means about half or a match in only one place; "
+                + "<strong>Low</strong> means a weak or partial match; <strong>Default</strong> means nothing matched and the value is the general one of the list. "
+                + "A proposal is filled in only for a field that is empty, and only down to the confidence chosen under Defaults. Choose the right value yourself where the proposal is wrong; nothing is final until you save.</p>";
+    }
+
+    private String valueListsForm(Session s) {
+        WizardState st = s.state;
+        StringBuilder b = new StringBuilder("<details").append(st.valueLists.values().stream().allMatch(String::isBlank) ? " open" : "").append("><summary>Lists of permitted values (line of business, product, geography, process, domain/concept)</summary>");
+        b.append("<p>Each list is a CSV with one column: a header line, then one value per line. Choose a file or paste the text. "
+                + "The values fill the dropdowns below and are what proposals are taken from. The lists are kept in the project file.</p>");
+        b.append("<form method=\"post\" action=\"/wizard/6/values\">").append(csrf(s));
+        for (ValueKind k : ValueKind.values()) {
+            ValueList l = ValueList.parse(st.valueLists.getOrDefault(k.key(), ""));
+            b.append("<fieldset><legend>").append(h(k.label())).append("</legend><p>")
+                    .append(l.isEmpty() ? "No values loaded." : l.values().size() + " value(s) loaded" + (l.header().isEmpty() ? "" : " (header: " + h(l.header()) + ")") + ".");
+            if (l.problem() != null) {
+                b.append(" <span class=\"banner-error\">").append(h(l.problem())).append("</span>");
+            }
+            b.append("</p><p><input type=\"file\" data-fill=\"vl.").append(k.key()).append("\" accept=\".csv,.txt\"></p><p><textarea id=\"vl.").append(k.key())
+                    .append("\" name=\"vl.").append(k.key()).append("\" rows=\"4\" spellcheck=\"false\">").append(h(st.valueLists.getOrDefault(k.key(), ""))).append("</textarea></p></fieldset>");
+        }
+        return b.append("<p><button type=\"submit\">Save the lists</button></p></form></details>").toString();
+    }
+
+    /** A dropdown of the proposals and then every value of the list; a plain text box when no list is loaded. */
+    private static String valueField(String name, String current, ValueList list, List<Suggestion> proposals, Confidence preselect, int size) {
+        if (list == null || list.isEmpty()) {
+            return txt(name, current, size);
+        }
+        String chosen = current;
+        if (chosen.isBlank() && preselect != null && !proposals.isEmpty() && proposals.get(0).confidence().atLeast(preselect)) {
+            chosen = proposals.get(0).value();
+        }
+        StringBuilder b = new StringBuilder("<select name=\"").append(name).append("\"><option value=\"\">(none)</option>");
+        boolean done = chosen.isBlank();
+        if (!proposals.isEmpty()) {
+            b.append("<optgroup label=\"Proposed\">");
+            for (Suggestion g : proposals) {
+                boolean on = !done && g.value().equals(chosen);
+                done |= on;
+                b.append("<option value=\"").append(h(g.value())).append("\"").append(on ? " selected" : "").append(">").append(h(g.value())).append(" &mdash; ")
+                        .append(g.confidence().label()).append("</option>");
+            }
+            b.append("</optgroup>");
+        }
+        b.append("<optgroup label=\"All values\">");
+        for (String v : list.values()) {
+            boolean on = !done && v.equals(chosen);
+            done |= on;
+            b.append("<option value=\"").append(h(v)).append("\"").append(on ? " selected" : "").append(">").append(h(v)).append("</option>");
+        }
+        b.append("</optgroup>");
+        if (!done) {
+            b.append("<option value=\"").append(h(chosen)).append("\" selected>").append(h(chosen)).append(" (not in the list)</option>");
+        }
+        return b.append("</select>").toString();
+    }
+
+    private void valuesPost(HttpExchange x, Map<String, List<String>> f, Session s) throws IOException {
+        WizardState st = s.state;
+        List<String> problems = new ArrayList<>();
+        int loaded = 0;
+        for (ValueKind k : ValueKind.values()) {
+            String text = first(f, "vl." + k.key());
+            if (text.isBlank()) {
+                st.valueLists.remove(k.key());
+                continue;
+            }
+            ValueList l = ValueList.parse(text);
+            st.valueLists.put(k.key(), text);
+            if (l.isEmpty() || l.problem() != null) {
+                problems.add(k.label() + ": " + (l.problem() == null ? "no values found" : l.problem()));
+            }
+            if (!l.isEmpty()) {
+                loaded++;
+            }
+        }
+        flash(st, problems.isEmpty() ? loaded + " list(s) of values saved." : loaded + " list(s) saved. " + String.join(" ", problems), !problems.isEmpty());
+        saved(x, st, "/wizard/6");
+    }
+
     private void datasetsPost(HttpExchange x, Map<String, List<String>> f, Session s) throws IOException {
         WizardState.Datasets d = s.state.datasets;
         d.database = first(f, "database").trim();
         d.schema = first(f, "schema").trim();
         d.domain = first(f, "domain").trim();
         d.boundary = first(f, "boundary").trim();
+        d.lob = first(f, "lob").trim();
+        d.region = first(f, "region").trim();
+        d.process = first(f, "process").trim();
+        String pre = first(f, "preselect").trim().toLowerCase(java.util.Locale.ROOT);
+        d.preselect = pre.matches("high|medium|low|default|none") ? pre : "medium";
         d.includeUpstream = f.containsKey("includeUpstream");
         int rows = intOf(first(f, "rows"), 0, 5000);
         for (int i = 0; i < rows; i++) {
@@ -1402,6 +1553,9 @@ final class Wizard {
             WizardState.Datasets.Table t = d.table(name);
             t.domain = first(f, "td" + i).trim();
             t.boundary = first(f, "tb" + i).trim();
+            t.lob = first(f, "tl" + i).trim();
+            t.region = first(f, "tg" + i).trim();
+            t.process = first(f, "tp" + i).trim();
             t.upstream = first(f, "tu" + i).trim();
             t.eon = first(f, "te" + i).trim();
         }
